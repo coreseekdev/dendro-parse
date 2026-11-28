@@ -114,3 +114,100 @@ EXPLAIN。
 - bison 提取（sql_yacc.yy 即 bison 语法）；词法器移植 sql_lex.cc；
 - MySQL 侧缺口形态 golden：SHOW VARIABLES LIKE、SET @a:=1、CAST … CHARACTER SET；
 - 语料：官方文档示例语句清单 + 逐构造覆盖率账本（本文件更新），不许假装完成。
+
+## 研究：点 3「类似 goyacc，造一个 Rust target 的 bison」——调研结论（2026-11-29）
+
+**推荐：维持 (a)，不写 `lalr1.rust` skeleton / 不 fork bison 输出 Rust。**
+本调研只读代码 + 在独立 scratch（`/tmp/opencode/bison-rust-proto`，**未入库、未改任何 committed 产物**，尤其未动 `src/dialect/*_gen.rs`）跑实验，**不声称实现完整 bison Rust skeleton**。
+
+### 1. 事实核验（本环境实测，非凭记忆）
+
+- 本环境 `bison` **未预装**；`apt-get update && apt-get install -y bison` **成功**（Ubuntu noble 镜像 `mirrors.ivolces.com`）；`bison --version` = **`bison (GNU Bison) 3.8.2`**（与 `src/bin/regen.rs` 注释及 `DEVIATIONS.md` 一致）；`bison --print-datadir` = **`/usr/share/bison`**。
+- skeleton 目录是 **`/usr/share/bison/skeletons`**，**不是 `<bison-dir>/data/skeletons`**（本环境无 `/usr/share/bison/data/skeletons`；Ubuntu 包把 skeletons 直接放 `skeletons/`）。
+- **`/usr/share/bison/skeletons` 清单（20 文件，按 `ls` 实测）**：
+  `bison.m4`, `c++-skel.m4`, `c++.m4`, `c-like.m4`, `c-skel.m4`, `d-skel.m4`, `d.m4`, `glr.c`, `glr.cc`, `glr2.cc`, `java-skel.m4`, `java.m4`, `lalr1.cc`, `lalr1.d`, `lalr1.java`, `location.cc`, `stack.hh`, `traceon.m4`, `variant.hh`, `yacc.c`。
+- **没有 `lalr1.rust`**。内置 skeleton 仅 C（`yacc.c`+`c.m4`…）/ C++（`lalr1.cc`…）/ D（`lalr1.d`…）/ Java（`lalr1.java`…）/ GLR（`glr.c/glr.cc/glr2.cc`…）；`bison -S/--skeleton` 可指定**自定义** skeleton，但本环境无现成 Rust skeleton。
+- bison 是外部工具依赖：**PG P1 依赖它**（`regen pg` 调 `bison`）；本仓 **SQLite 路径不需要 bison**（自带 `grammar/sqlite/lemon.c` 用 `cc` 编译后跑上游 lemon）；原环境缺 bison 不影响 SQLite P0。
+- MySQL `sql_yacc.yy` **不在本仓**（`grammar/` 仅 `pg`+`sqlite`；P2 未接入；上游 bison 语法，**`%expect 63`**，见 P2 入口）。
+
+### 2. 现状 (a)：bison → 提取 `yy_*` → 自有 Rust 运行时（**已验证路径，不要静默替换**）
+
+- `src/bin/regen.rs`（2026-11-26 定案；机制记为「goyacc / libpg_query 式一步直译——表数据 + 栈机器 + 动作分派 + 上游节点镜像 AST，**不走中间通用语法树态**；已否决：剥 C 动作出通用产生式树、语义事后 lowering」）。本项目**只依赖 `thiserror`**；铁律「不依赖 dendro-sql/dendro-core/sqlparser/dendro-ir；解析失败必须响亮」。
+- **PG P1**：`grammar/pg/gram.y` 是**标准 bison**（`%pure-parser` `%expect 0` `%name-prefix="base_yy"` `%union` `%type<tag>` `%left/%right/%nonassoc` `%prec`；锁 REL_16_16，喂给 bison 3.8.2 **519 终端 / 3285 规则 / 6223 状态 / 0 冲突**）。`regen_pg()`：`bison -o gram.tab.c gram.y`（**不带 `-d`**）→ 提取 `yytname/yydefact/yydefgoto/yypact/yypgoto/yytable/yycheck/yyr1/yyr2/yytranslate` + `YYNTOKENS/YYNRULES/YYNSTATES/YYNNTS/YYLAST/YYMAXUTOK/YYPACT_NINF/YYTABLE_NINF`（`YYUNDEFTOK`/`YYTERROR` 兜底 `2`/`1`）+ `extract_token_enum` + `scan_gram_rules` + `extract_pg_keywords`（kwlist.h）→ 交叉校验（规则数 `==YYNRULES-1`、**bison 规则号 1=$accept、用户规则 i↔规则 i+2**、LHS/RHS 长度 1:1、关键字 token 在 `yytname` 中）→ 写 `src/dialect/pg/tables_gen.rs` + `rules_gen.rs`（规则号 `R_*` + `RULE_TEXT` + **`RULE_C_ACTION` 原文，不自动翻译成 Rust**；动作按规则号手译 pgAST）+ `keywords_gen.rs`；**bison 报告任何 `conflict` 即失败**（`%expect 0`）。提取器 `extract_const/find_array_body/extract_int_array/extract_str_array/fmt_ints/fmt_strs` 与 SQLite 共用同一套。PG 运行时 `src/dialect/pg/engine.rs` **尚未接**（P1 奠基；计划 bison 风格 `yypact/yydefact+yycheck` 查表后端 ~150 行，与 lemon 引擎并存，fallback/wildcard 仅 SQLite）。
+- **方言保真 + 绝不静默错译**：`src/error.rs` 铁律「解析失败必须响亮（带位置）；上游动作未翻译的产生式必须 `ParseError::Unsupported`（带产生式名）」；`ParseError::{Syntax,Unsupported}`；**G0 双基线零漂移**（`docs/HANDOFF.md`：dendro-sql 侧 lowering 接入 + G0 基线奇偶比对 + 全量门禁在交付后由主线做；P0 SQLite slt 274 条语料零错位 + dendro 扩展响亮拒绝 + round-trip 不动点为现基线）。
+
+### 3. (a) vs (b) 对比（按任务列出的评估维度）
+
+`(a)` = 现状；`(b)` = 写 `lalr1.rust` skeleton 或 fork bison 输出 Rust（类似 `goyacc`）。**注意 (b) 与「本项目不做自动语义翻译」的定案相冲突**：stock bison 的 `yacc.c` 只**复制** `$1..$n`/`@n` 动作到生成 C，不把 C 动作译成 Rust；`lalr1.cc/d/java` 同样只换语言外壳、不译动作。
+
+| 维度 | (a) bison→提取 `yy_*`→自有运行时（现状） | (b) `lalr1.rust` skeleton / fork bison 输出 Rust |
+|---|---|---|
+| **状态合并** | 用 **bison 本体**算 LALR 合并，提取结果；`yypact/yypgoto/yydefact/yydefgoto/yytable/yycheck` 逐值同构（**已逐值比对 committed：完全相等**）。PG/MySQL 上游本就 bison → 与上游一致 | 依赖新 skeleton/fork 对状态合并的重实现；只要调用同一 bison 内核算表、仅换输出语言，合并同；**自己写 LALR 核心则重做并须证与 bison 逐值同构**。**SQLite Lemon 状态合并与 bison 不同**（regen 实测微型歧义 16/3 vs 10/0），但 SQLite **不走 bison**，与本维度无关 |
+| **冲突裁决** | bison 默认：**移进优先；reduce/reduce 取靠前规则**；`%left/%right/%nonassoc/%precedence` 调优先级/结合；`%nonassoc` 冲突→**错误动作**；**`%expect N` 要求恰好 N 个冲突否则报错**（PG `%expect 0` + regen 再拒 `conflict`；**MySQL `%expect 63`**）。`%prec` 覆盖规则优先级。本项目**不静默吞冲突** | 需在 skeleton 层忠实暴露 bison 冲突表与 stderr，不能「悄悄修掉」；否则破坏 G0。fork bison 核心风险大 |
+| **reduce/reduce** | bison 取靠前规则；PG 0 冲突；**显式记录** `DEVIATIONS`「不许静默偏离」。SQLite Lemon **不同**：lemon 按**规则优先级**裁决、无冲突，且 **BETWEEN/AND 家族** bison 会裁出与 SQLite 语义相反的树（`a BETWEEN b AND c AND d`→`a BETWEEN (b AND c) AND d`）——**正是不给 SQLite 换 bison 的理由** | 任何 Rust 输出必须保留 bison 的 r/r 取前规则；**不可**套用 Lemon 语义到 bison 语法；**不可**把 SQLite 切到 (b) |
+| **`%fallback`** | **Lemon 特有**；bison 不支持（本环境 `invalid directive`）。SQLite 作**元数据表**带入自有运行时，按 lemon `yy_find_shift_action` 语义「查表失败→fallback token 重试」（`YY_FALLBACK`），**不改变语言/冲突**。PG/P2 bison 语法层无 `%fallback` | 无；(b) 若要覆盖 SQLite 必须自己实现 lemon 语义——但本任务明确**不碰 SQLite Lemon 路径** |
+| **`%wildcard`** | **Lemon 特有**；bison 不支持（本环境 `invalid directive`）。SQLite `YYWILDCARD`「兜底移进」元数据 + 自有运行时；PG/P2 无 | 同上；不需要也不应改 SQLite |
+| **`%precedence`** | bison 3.8.2 **支持**（声明区，无结合性的纯优先级；本环境实测 OK）。PG 只用 `%left/%right/%nonassoc` + `%prec` | 需 skeleton 不丢失该信息；不会自动改变提取表 |
+| **`%nonassoc`** | 支持；冲突→错误动作；PG 大量使用；`YYUNDEFTOK`/`YYTERROR` 等兜底常量存在。SQLite Lemon 约定一致但状态合并不同 | 必须保留错误动作，不可降级为 shift/reduce 任选 |
+| **`%merge`** | **仅 GLR**（`%glr-parser`）+ **规则级**（如 `%merge <fn>`，像 `%prec`；本环境：LALR 下 `unexpected %merge`，加 `%glr-parser` 规则级 OK，对应 `glr.c` `yymerger`）。**PG/P2 不用；本项目 LALR 自有运行时不实现** | (b) 若只做 LALR 无需；GLR 输出≠本项目 LALR 提取模型，范围膨胀 |
+| **规则号** | bison 3.8.2：**规则 1=`$accept`（`yyr2[1]=2`），用户规则 1..YYNRULES ↔ `yyr1/yyr2` 索引 i+1**；regen 用户规则 i(0-based)↔**规则 i+2** 且 1:1 交叉校验；`R_*` 常量 + `RULE_TEXT`/`RULE_C_ACTION`。**规则号是动作直译与 G0 对齐的锚点** | 必须**原样保留 bison 规则号**；任何重编号都破坏 R_* 与手译动作及 G0 |
+| **语义动作 `$1..$n` `@n`** | **不自动翻译**：提取 `C` 动作原文（`RULE_C_ACTION`）作参考；本项目**按规则号手译 Rust**（goyacc 式）。`$1..$n`→`$n` 取 RHS 第 n 个、`$$`→左部、`@n`/`@$`→**位置**（`YYLTYPE`；PG `@1/@2/@3/@$`，如 `updateRawStmtEnd(...,@2)`、`@$` 修正）、`$name`/`$[name]`、`%prec`、mid-rule `$@n`（**MySQL P2 明确点名 `$@n`**）。stock bison 只把动作复制进生成代码，**不译 Rust** | 一个 `lalr1.rust` skeleton 即使给出 Rust 语法外壳，**仍需把 C 动作译成 Rust**；若只搬 `$1..$n` 文本会**静默错译**，违反铁律。完整译动作是比 skeleton 大得多的独立工程 |
+| **`error` 恢复** | bison 内置 `error` token + `YYTERROR=1` + 自有 `yacc.c` 恢复；**PG gram.y 不用 `error` token**（实测无非注释 `error` 规则）；**本项目自有运行时无错误恢复**——语法错误**立即响亮** `ParseError::Syntax`（带位置）；SQLite 同（`YYNOERRORRECOVERY`）。**不静默恢复** | 若 skeleton 走 `yacc.c` 语义则继承 `error` 恢复；但本项目 runtime 选择响亮失败，需在 skeleton 关闭/不实现恢复 |
+| **`YYMAXDEPTH`** | bison `yacc.c`：`YYINITDEPTH=200`、**`YYMAXDEPTH=10000`**（默认 `b4_stack_depth_max=10000`），栈满 `yyoverflow`；**本项目自有运行时用 `Vec` 动态栈无固定 cap + 步数护栏**；SQLite Lemon `YYSTACKDEPTH`+`YYDYNSTACK`、`YYNOERRORRECOVERY`。PG/P2 表提取不依赖深度宏 | skeleton 需决定 `YYMAXDEPTH` 策略；本项目不需要 C 栈语义 |
+| **`YYSTYPE` 位置** | `YYSTYPE`（默认 `int`；PG **`%union`→`core_YYSTYPE`+成员** + `%type<tag>`/`%token<tag>`/`<tag>`，221×`%type` + `%nterm` 等价可用）；**`YYLTYPE`**（`%locations`/`api.location.type`；PG `YYLTYPE`=int 位置，`@n`）；本项目**不生成 YYSTYPE**，自有 `StkEnt{stateno,val}`/`Val`，语义类型靠手译 + `%type` tag 作参考；**位置 Span 自带**（`crate::span::Span`，错误带位置；`ParseError::span()`） | skeleton 需重定 `YYSTYPE` 表示；不译动作则 `%union` tag 失去意义；**Span 与 YYLTYPE 映射需显式，不可丢** |
+| **`%empty`** | bison 3.8.2 **支持**（`%empty`；本环境 OK）；PG 用 `/*EMPTY*/` + `%empty` 风格空备选也被 `scan_gram_rules` 识别为空 RHS；**不改变表** | 必须保留空产生式语义，规则号不变 |
+| **与 SQLite Lemon 路径不同** | **本方案 (a) 已内置两种后端**：SQLite **Lemon**（`lemon.c`+`lempar.c`+`parse.y`；编 lemon→跑 lemon→提取 `yy_action/yy_lookahead/yy_*_ofst/yy_default/yyFallback/yyTokenName/yyRuleName/yyRuleInfo*`+`YY_*`；MULTITERMINAL；`%fallback/%wildcard`；`YYSTACKDEPTH/YYDYNSTACK`；`YYNOERRORRECOVERY`；**D-3 无动作单元规则消除** direct-goto；**不同状态合并 + r/r 裁决**）与 **bison**（PG/P2）。**明确记录为什么 SQLite 不用 bison**（见 `regen.rs` 头部 + PROGRESS 2026-11-26 + DEVIATIONS D-1） | (b) 若对 SQLite 也用 Rust bison 输出 = **把已验证 Lemon 路径换掉**，违反「不要动 SQLite Lemon 路径」+「不静默替换已验证路径」+ BETWEEN/AND + 状态合并差异 |
+| **不丢方言信息 + 绝不静默错译** | grammar-owned；表 1:1 交叉校验 + `scan_gram_rules` 1:1 + 关键字↔token 校验；未翻译产生式 `ParseError::Unsupported(带产生式名+位置)`；语法失败 `ParseError::Syntax(带位置)`；**G0 双基线零漂移**；`%expect` + 拒 `conflict`；`DEVIATIONS` 不许静默偏离；不静默恢复 `error`；不自动译 C 动作 | (b) 若 skeleton 自动译动作/吞冲突/丢 `@n`/改规则号 → **静默错译风险**；必须逐项证明不丢，成本高 |
+
+### 4. 可验证原型（scratch，**不声称实现完整 skeleton**；不改 committed 产物）
+
+scratch `/tmp/opencode/bison-rust-proto`；**未写任何 `lalr1.rust` skeleton**；**未实现全量 skeleton**；**未动 `src/dialect/*_gen.rs`**；scratch 不入库。
+
+```bash
+# 1) 装 bison（本环境原缺）
+apt-get update && apt-get install -y bison        # bison 3.8.2
+# 2) 标准 bison 输入 -> .output + .tab.c（PG gram.y，实测 0 冲突；仅弃用警告）
+cp grammar/pg/gram.y /tmp/opencode/bison-rust-proto/gram.y
+cd /tmp/opencode/bison-rust-proto
+bison -v -o gram.tab.c gram.y                     # 产出 gram.tab.c + gram.output(23MB)；不带 -d
+# 3) 复用仓库现有提取逻辑（不写新 extractor）
+#    scratch 复制 src/bin/regen.rs，改名原 main，追加 main 直接调
+#    extract_str_array/extract_int_array/extract_const/extract_token_enum/
+#    scan_gram_rules/extract_pg_keywords/fmt_strs/fmt_ints
+#    rustc -O regen_proto.rs -o proto              # （CARGO_MANIFEST_DIR 仅为满足 env!）
+./proto gram.tab.c gram.y kwlist.h tables_gen.rs  # scratch 输出，不写仓库
+```
+
+**实测结果（标准 bison 输入 → Rust 数据 可行）**：
+- bison `exit=0`，**0 冲突**（仅 `%pure-parser→%define api.pure`、`%name-prefix→%define api.prefix` 弃用警告 + “fix-its…Rerun with --update”；不带 `-d` 时 `enum yytokentype` 在 `gram.tab.c`；`%name-prefix="base_yy"` **不改表名** `yy*`，只改 API 前缀；`YYPACT_NINF=(-5567)`、`YYTABLE_NINF=(-2885)`；**bison 3.8.2 不显式输出 `YYTERROR/YYUNDEFTOK`**，regen `unwrap_or(1/2)`）。
+- 提取计数：`YYTNAME 1225 = NTOKENS 519 + NNTS 706`；`YYDEFACT 6223`；`YYDEFGOTO 706`；`YYPACT 6223`；`YYPGOTO 706`；`YYTABLE=YYCHECK 115489`；`YYLAST 115488`；`YYR1=YYR2 3286 = YYNRULES+1(3285)`；`YYTRANSLATE 757 = MAXUTOK(756)+1`；`YYNSTATES 6223`；`YYUNDEFTOK 2`；`YYTERROR 1`；`token_codes 503`（具名 token；单字符 token 不入 enum）；`keywords 471` `keyword_ok=true`；`scan_gram_rules 3284` `count_ok=true numbering_ok=true`；`yyr2[0]=0 yyr2[1]=2`。
+- **不变量全真**：`YYTABLE.len==YYCHECK.len`、`YYPACT==YYNSTATES`、`YYDEFACT==YYNSTATES`、`YYDEFGOTO==YYNNTS`、`YYPGOTO==YYNNTS`、`YYR1==YYR2==YYNRULES+1`、`YYTRANSLATE==YYMAXUTOK+1`、`YYTNAME==YYNTOKENS+YYNNTS`。
+- **与 committed `src/dialect/pg/tables_gen.rs` 逐值比对**：`YYTNAME` + 9 个整数数组（`YYTRANSLATE/YYDEFACT/YYDEFGOTO/YYPACT/YYPGOTO/YYTABLE/YYCHECK/YYR1/YYR2`）+ 8 常量 **完全相等**（`==`）。**scratch 本原型只证明可行，不是替代 `regen pg`**；committed 文件**未改动**。
+- 差异说明：scratch 用 `fmt_ints` 输出 `&[i32]`；committed `YYR1:&[u16]/YYR2:&[u8]` 缩窄（值相等）。
+
+**stock bison 3.8.2 特性经验探针**（最小 `.y`，scratch `/tmp/opencode/bison-features`；**不代表本项目已支持**）：
+OK：baseline LALR；`%empty`；`%precedence`；`%nonassoc`；`%left/%right`；`%prec`；**`error` token**；`%destructor`；`%printer`；`%nterm`；`@n/@$`（`%locations`+`api.location.type`）；**`%merge` 仅 `%glr-parser`+规则级**；**`%expect N`（恰好 N 个冲突否则报错）**。
+FAIL：**`%fallback` invalid directive**（lemon 特有）；**`%wildcard` invalid directive**（lemon 特有）；LALR 下 `unexpected %merge`。
+（stock `yacc.c` 把 `$1..$n`/`@n`/`$$` 动作**复制**进生成 C，**不翻译成 Rust**。）
+
+### 5. 对 dendro-parse 的影响（**C2=B lowering + PG P1 + MySQL P2**；SQLite Lemon 不受影响）
+
+- **(a) 不改任何契约**：表 + 规则号 + 自有运行时 + 手译动作 + `ParseError::Syntax/Unsupported` + 方言保真 + **G0 双基线零漂移** 不变；继续用 bison 3.8.2（现已装）跑 `regen pg`，P2 复用同一提取器接 `sql_yacc.yy`。
+- **C2=B lowering**：本仓**无 `C2=B` 字面量**（工作树 + `git grep` 全历史均未命中；仅 git pack 二进制随机匹配）。按任务给定背景，C2=B 是**下游 lowering** 模式：仓库证据 `docs/PROGRESS.md` 机制「**不走中间通用语法树态**、语义事后 lowering 已否决」+ `docs/HANDOFF.md`「交付后主线做 dendro-sql 侧 lowering 接入 + **G0 基线奇偶比对**」+ `DEVIATIONS`「不许静默偏离」+ `ParseError::Unsupported(带产生式名)`。**(a) 不改变喂给 lowering 的 grammar-owned AST（sltAST/pgAST）与错误契约**，故对 C2=B lowering **零影响**；(b) 若自动译动作/吞冲突会**破坏** C2=B 所依赖的 1:1 规则号 + 无静默错译。**`C2=B` 这个具体名词本身在本仓无法核实，以任务事实为准。**
+- **PG P1**：(a) 即现状；`regen pg` 已工作（519/3285/6223/0）；本原型 scratch 复现逐值相等；**P1 运行时 `engine.rs` 尚未接**（与本调研正交）；P1 后续按规则号手译 pgAST + scan.l 词法 + pgAST 机械生成不受影响。
+- **MySQL P2**：上游 `sql_yacc.yy` **本就 bison** → **同一条 (a)**；P2 要点与本调研一致：`%expect 63`（恰好 63 冲突；**不能**沿用 PG `%expect 0` + `regen`「拒 conflict」逻辑，需按 `%expect 63` 判定）、**mid-rule `$@n`**、手写词法 `sql_lex.cc`、**GPLv2 许可证边界**、`scripts/fetch-grammar.sh mysql`、`ParseError::Unsupported` + G0；**不切 (b)**。
+- **SQLite Lemon 不受影响**：本任务不动 SQLite；**SQLite 不是 bison**、**不换表源**；(a)/(b) 讨论仅针对 bison 方言（PG/P2）。SQLite P0 已完成（583 状态/0 冲突；409 规则动作；slt 零漂移）；**状态合并 + r/r + BETWEEN/AND + `%fallback/%wildcard` + `YYNOERRORRECOVERY` + D-3 单元规则消除** 是 SQLite 用 Lemon 而非 bison 的既定理由，继续成立。
+
+### 6. 为什么不选 (b)（写 `lalr1.rust` / fork bison 输出 Rust）
+
+- **本环境无现成 `lalr1.rust`**；写/维护一个忠实 skeleton = 重实现 bison 的 `yacc.c` + `c.m4/bison.m4` m4 机制到 Rust，且 **bison 只保证表不丢，不保证 C 动作→Rust 不丢语义**；本项目的难点在**动作直译 + 方言保真 + G0**，不在「生成 Rust 语法外壳」。
+- **(a) 已达成同一目标**：「标准 bison 输入 → Rust 纯数据」已被原型 + committed 产物**逐值证明**；自有运行时已对齐 bison/lemon 语义；(b) 边际收益小、风险大、与「已验证路径不静默替换」冲突。
+- 若未来真要 (b)，**最小可行**也应是「skeleton 只吐表数据 + `pub fn yyparse` 调本项目运行时」而**不译 C 动作**——那就退化为 (a)。任何自动 C→Rust 译动作必须配 **`ParseError::Unsupported` 兜底 + 差分语料 + G0**，否则静默错译。
+
+### 7. 阻塞 / 未验证项
+
+- **本任务 `bison` 原缺失**，已 `apt-get install`（本环境 root + 镜像可达）；**regen 运行时环境需保证 `bison` 在 PATH**（P1/P2）；SQLite 只需 `cc`。
+- **无 `lalr1.rust`**；**未实现完整 skeleton**；**未跑 `cargo test`**（本调研**未改任何代码**，按「不改代码则不跑」；仅在 scratch 用 `rustc` 编译原型，不占仓库构建；遵守 1G `ulimit -v 1048576` + `CARGO_BUILD_JOBS=1` + 单任务 + 独立 `CARGO_TARGET_DIR` + 不 workspace 构建 + 只 `cargo test -p dendro-parse` 纪律）。
+- **scratch 产物不入库**；本提交只动 `docs/PROGRESS.md`。
+- **MySQL `sql_yacc.yy` 未下载/未验证**（网络 git→GitHub TLS 间歇、无 push 凭据；P2 许可 GPLv2 边界待评估）；**PG `engine.rs` 运行时未接**（P1 现状，与本调研正交）；**`%merge/GLR` 未深验**（不在本项目 LALR 模型内）；**`@n`→`Span` 映射**为设计建议未实现；**`C2=B` 术语在本仓不可核实**；**`%fallback/%wildcard` 为 lemon 特有**（已与 bison `invalid directive` 实测区分）。
+- **文档差异备注**：`DEVIATIONS.md` **D-1 标题/正文自相矛盾**（「LALR 表由 bison 生成」vs「本项目用 bison」vs `regen.rs`/PROGRESS/任务事实：**SQLite 表由上游 lemon 本体生成，bison 不用于 SQLite；PG/P2 才用 bison**）；本调研**不改 D-1**，以 `regen.rs` + `PROGRESS` + 任务事实为准，供后续修订。（`PROGRESS` P1 称 grammar「@REL_16_STABLE」而现锁 **REL_16_16**；`tables_gen.rs` 头部同。）
