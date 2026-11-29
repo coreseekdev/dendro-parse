@@ -72,3 +72,23 @@
   text=去引号值 + span=原文区间，round-trip unparse 负责重建引号。
 
 ## D-10（空位，随发现追加）
+
+## D-11 C2=B：SQLite lowering 已迁入 `dendro-parse`（与 dendro-sql 并存）
+
+- `dendro-parse` 新增 `dendro-ir` 依赖 + `lowering::sqlite`（sltAST → dendro-ir SSA），
+  源出 dendro-sql `sqlite_frontend`。**去 sqlparser 化**：投影名 / 聚合 `display` 由
+  本地 `render_expr`（sltAST 直渲染）生成，替代原 `ssa_bridge::expr_from_ssa` 解码。
+- `AggCall.arg`（sqlparser Expr 载体）删除；SSA 操作数仍携带参数。
+- 与 dendro-sql 现存的 `sqlite_frontend` **暂时并存**；**未切换生产路径**（R6 零变化）。
+  差分奇偶（G0）仍待 dendro-sql 侧用新 API 跑（需升级 pin / `[patch]`）。
+- 新增测试 `tests/sqlite_lowering.rs`（8，自包含 verify/形状/Unsupported）。
+
+## D-12 发现的既有问题（未修，记账）
+
+- **语料测试路径**：`tests/corpus_slt.rs` 读 `CARGO_MANIFEST_DIR/../../tests/slt/dendro`
+  （monorepo 布局的兄弟目录）。独立仓 clone 下该目录不存在 → 测试失败。本地验证用
+  外部 symlink（`/root/tests/slt -> monorepo/tests/slt`）绕过；**仓库应 vendor 语料或
+  改为可配置路径**（未改，避免掩盖）。
+- **解析器 panic**：`SELECT * FROM t WINDOW w AS ()` 在
+  `src/dialect/slt/actions.rs:2651` `window_clause 取值错误` **panic**（违反“失败必须响亮、
+  不得 panic”）。未修；已从新测试样例中移除该用例，待 parser 修复后补回。

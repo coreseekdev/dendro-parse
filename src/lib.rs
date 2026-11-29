@@ -37,6 +37,7 @@ pub mod error;
 pub mod span;
 
 pub mod dialect;
+pub mod lowering;
 
 pub use dialect::pg;
 pub use dialect::slt;

@@ -8,6 +8,7 @@ publish = false
 
 [dependencies]
 thiserror = { workspace = true }
+dendro-ir = { workspace = true }
 
 [dev-dependencies]
 serde_json = { workspace = true }
@@ -23,4 +24,5 @@ authors = ["dendro contributors"]
 
 [workspace.dependencies]
 thiserror = "2"
+dendro-ir = { git = "https://github.com/coreseekdev/dendro-ir.git", rev = "df62217a468f1b6bab2766e18640d3b27be906d0" }
 serde_json = "1"
