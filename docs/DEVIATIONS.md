@@ -92,3 +92,6 @@
 - **解析器 panic**：`SELECT * FROM t WINDOW w AS ()` 在
   `src/dialect/slt/actions.rs:2651` `window_clause 取值错误` **panic**（违反“失败必须响亮、
   不得 panic”）。未修；已从新测试样例中移除该用例，待 parser 修复后补回。
+- **`tests/pg_token_diff.rs` 在本环境 SIGKILL（signal 9）**：PG P1 token 差分 harness
+  资源占用大（既有 `wip 未审计`），非本次改动引入；本环境 8G 内存下被 OOM kill。
+  其余测试均绿。需在更宽资源/CI 下跑，或给 harness 加内存上界。
