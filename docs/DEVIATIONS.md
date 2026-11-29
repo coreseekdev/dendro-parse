@@ -2,17 +2,20 @@
 
 > 纪律：任何"上游行为与我不同"的发现写进本文件。不许静默偏离。
 
-## D-1 LALR 表由 bison 3.8.2 生成（上游 SQLite 用 lemon）
+## D-1 表源：SQLite 用上游 lemon 本体；PG/MySQL 用 bison 3.8.2 提取
 
-- 上游 SQLite 的解析器表由 lemon 生成；本项目按 ADR 用 bison 3.8.2 生成 LALR 表。
-- lemon 与 bison 的冲突消解约定一致（移进优先；reduce/reduce 取靠前规则），
-  `%nonassoc` 冲突均按错误动作处理；但两工具的 LALR 状态合并细节可能产生
-  不同的冲突计数。以 bison 报告数为准（记入 PROGRESS.md），并以语料全绿为
-  正确性验收——不逐状态对照 lemon。
-- `%fallback` 与 `%wildcard` 是 lemon 特有指令：不在 bison 语法层展开（避免改变
-  语言与冲突形状），而是作为元数据表带入 Rust 运行时，按 lemon 的
-  parser 级语义实现（查表失败→fallback token 重试；wildcard 兜底移进）。
-  与上游 lemon 行为对齐，非偏离。
+- **SQLite 路径不走 bison**：`grammar/sqlite/` 带上游 `lemon.c`/`lempar.c`/`parse.y`，
+  regen **编译 lemon 本体 → 跑 lemon → 机械提取 `yy_*` 表**，与上游逐值同构
+  （583 状态 / 0 冲突）。原因是实测同一语法 **bison 与 lemon 的 LALR 状态合并与
+  冲突裁决不同**——微型 IS NOT 歧义语法 bison 16 状态 3 冲突 vs lemon 10 状态 0 冲突；
+  bison 的 reduce/reduce（取靠前规则）会把 `a BETWEEN b AND c AND d` 解析成
+  `a BETWEEN (b AND c) AND d`，与 SQLite 语义相反；lemon 按规则优先级且无冲突。
+- **PG（`gram.y`）与 MySQL P2（`sql_yacc.yy`）是标准 bison 上游**：走
+  “bison 3.8.2 → 机械提取 `yy_*` 表 → 自有 Rust 运行时”，与点 3 调研一致
+  （scratch 对 PG 复现 committed `tables_gen.rs` 逐值相等、0 冲突）。
+- 记入 PROGRESS.md；以语料全绿为正确性验收。
+- `%fallback` 与 `%wildcard` 是 lemon 特有指令（bison 报 `invalid directive`）：
+  SQLite 路径由 lemon 运行时语义处理；bison 路径不使用。
 
 ## D-2 数字分隔符
 
