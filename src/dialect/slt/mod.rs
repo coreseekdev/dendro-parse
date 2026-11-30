@@ -9,6 +9,7 @@
 #[allow(dead_code, non_upper_case_globals, non_camel_case_types)]
 pub mod actions;
 pub mod ast;
+pub mod unparse;
 pub mod engine;
 #[allow(non_upper_case_globals)]
 pub mod keywords_gen;

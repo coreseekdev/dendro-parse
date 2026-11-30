@@ -173,3 +173,13 @@
 - 修 `typetoken` action：`signed` 结果可能是 Tok/Int（非 Expr）导致 `take_expr` panic；
   `CAST` 读取类型时不经 `take_type_name`（它会清空 n/m）。
 - 测试：`cast_expr` 2 条（含上一条 panic 回归验证），管道 `cast_expression_is_emitted`。
+
+## D-25 同方言直接还原：`slt::unparse` 提升为库能力（MLIR 语义）
+
+- MLIR 对齐：**同方言输入输出** → 在方言 AST/IR 上直接重建成 SQL，不跨 std lower；
+  **跨方言**才走 std lower/legalize（dendro-sql pipeline / `emit_target_sql`）。
+- `dendro_parse::dialect::slt::unparse::unparse_batch(&Batch) -> String`：从测试提升为
+  库 API（测试仍复用）；保证语义/结构还原（AST 同构 + 不动点），非逐字节。
+- dendro-sql `pipeline`：`Mode::Gateway{target}` 且 target 方言 == source 方言时
+  走 `direct=true` 直接还原（不 lower、不做元数据改写）；跨方言仍 lower+emit。
+- 测试：roundtrip 2 条保持；pipeline 新增同方言直接还原（DISTINCT 保留、module=None）。
