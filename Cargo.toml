@@ -24,5 +24,5 @@ authors = ["dendro contributors"]
 
 [workspace.dependencies]
 thiserror = "2"
-dendro-ir = { git = "https://github.com/coreseekdev/dendro-ir.git", rev = "df62217a468f1b6bab2766e18640d3b27be906d0" }
+dendro-ir = { git = "https://github.com/coreseekdev/dendro-ir.git", rev = "f2e9865a24b0b9494e768797a5517b9126a8862e" }
 serde_json = "1"
