@@ -106,3 +106,17 @@ fn unsupported_is_explicit() {
 fn empty_query_is_explicit_error() {
     assert!(parse_sqlite_to_ssa("").is_err());
 }
+
+#[test]
+fn window_shapes_do_not_panic() {
+    // 回归：此前 `WINDOW` 相关输入会 panic（窗口定义值 / 词法器空尾越界）。
+    for sql in [
+        "SELECT * FROM t WINDOW w AS ()",
+        "SELECT count(*) FROM t WINDOW",
+    ] {
+        let r = std::panic::catch_unwind(|| parse_sqlite_to_ssa(sql));
+        assert!(r.is_ok(), "parser/lowering panicked for `{sql}`");
+    }
+    // 命名窗口子句不被 P3a 支持：必须响亮失败（非 panic）。
+    assert!(parse_sqlite_to_ssa("SELECT * FROM t WINDOW w AS ()").is_err());
+}

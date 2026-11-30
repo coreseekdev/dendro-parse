@@ -88,9 +88,11 @@
 - ~~**语料测试路径**~~ **已修（2026-11-30）**：语料已 vendor 到 `tests/slt/dendro`
   （34 文件），`tests/corpus_slt.rs` 优先读仓内路径、保留 monorepo `../../tests/slt`
   兼容回退。独立仓 clone 无需外部 symlink 即绿。
-- **解析器 panic**：`SELECT * FROM t WINDOW w AS ()` 在
-  `src/dialect/slt/actions.rs:2651` `window_clause 取值错误` **panic**（违反“失败必须响亮、
-  不得 panic”）。未修；已从新测试样例中移除该用例，待 parser 修复后补回。
+- ~~**解析器 panic**~~ **已修（2026-11-30）**：
+  ① `take_window_defs` 缺 `Val::WindowDef` 分支 → 补为 `vec![*w]`（不再 panic）；
+  ② 词法器 `get_token` 对空尾 slice 越界 → 空输入按 NUL/`LEX_ILLEGAL` 处理。
+  回归测试 `sqlite_lowering::window_shapes_do_not_panic` 断言不 panic；命名窗口子句
+  仍被 P3a 响亮拒绝。
 - **`tests/pg_token_diff.rs` 在本环境 SIGKILL（signal 9）**：PG P1 token 差分 harness
   资源占用大（既有 `wip 未审计`），非本次改动引入；本环境 8G 内存下被 OOM kill。
   其余测试均绿。需在更宽资源/CI 下跑，或给 harness 加内存上界。

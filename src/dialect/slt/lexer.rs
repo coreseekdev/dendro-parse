@@ -152,6 +152,11 @@ const DIGIT_SEPARATOR: u8 = b'_'; // SQLITE_DIGIT_SEPARATOR
 // ---------------------------------------------------------------------------
 
 fn get_token(z: &[u8]) -> (usize, i32) {
+    // 空尾（lookahead 在输入结束时推进会取到空 slice）：按 NUL 处理，
+    // 绝不越界 panic（“解析失败必须响亮”）。
+    if z.is_empty() {
+        return (0, LEX_ILLEGAL);
+    }
     let class = AI_CLASS[z[0] as usize];
     match class {
         CC_SPACE => {

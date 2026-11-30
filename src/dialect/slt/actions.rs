@@ -2648,6 +2648,9 @@ fn take_window_defs(v: Val, _aux: &Aux) -> Vec<WindowDef> {
         Val::None => Vec::new(),
         Val::WindowDefList(l) => l,
         Val::Window(w) => vec![*w],
+        // 单个命名窗口定义（`WINDOW w AS (...)` 的中间值）：补齐，
+        // 不再 panic（“解析失败必须响亮”）。
+        Val::WindowDef(w) => vec![*w],
         other => panic!("window_clause 取值错误 {other:?}"),
     }
 }
