@@ -10,7 +10,15 @@ use std::fs;
 use std::path::PathBuf;
 
 fn corpus_statements() -> Vec<(String, String)> {
-    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tests/slt/dendro");
+    // 独立仓优先用 vendored 语料；兼容 monorepo 布局（crates/dendro-parse 的兄弟目录）。
+    let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let root = [
+        manifest.join("tests/slt/dendro"),
+        manifest.join("../../tests/slt/dendro"),
+    ]
+    .into_iter()
+    .find(|p| p.is_dir())
+    .unwrap_or_else(|| panic!("slt 语料目录存在（tests/slt/dendro 或 ../../tests/slt/dendro）"));
     let mut out = Vec::new();
     let mut files: Vec<_> = fs::read_dir(&root)
         .expect("slt 语料目录存在")

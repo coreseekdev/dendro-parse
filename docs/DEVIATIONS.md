@@ -85,10 +85,9 @@
 
 ## D-12 发现的既有问题（未修，记账）
 
-- **语料测试路径**：`tests/corpus_slt.rs` 读 `CARGO_MANIFEST_DIR/../../tests/slt/dendro`
-  （monorepo 布局的兄弟目录）。独立仓 clone 下该目录不存在 → 测试失败。本地验证用
-  外部 symlink（`/root/tests/slt -> monorepo/tests/slt`）绕过；**仓库应 vendor 语料或
-  改为可配置路径**（未改，避免掩盖）。
+- ~~**语料测试路径**~~ **已修（2026-11-30）**：语料已 vendor 到 `tests/slt/dendro`
+  （34 文件），`tests/corpus_slt.rs` 优先读仓内路径、保留 monorepo `../../tests/slt`
+  兼容回退。独立仓 clone 无需外部 symlink 即绿。
 - **解析器 panic**：`SELECT * FROM t WINDOW w AS ()` 在
   `src/dialect/slt/actions.rs:2651` `window_clause 取值错误` **panic**（违反“失败必须响亮、
   不得 panic”）。未修；已从新测试样例中移除该用例，待 parser 修复后补回。

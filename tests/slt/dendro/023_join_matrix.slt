@@ -1,0 +1,26 @@
+# JOIN 矩阵（P2-1 续）：列名无歧义
+statement ok
+CREATE TABLE dept (id BIGINT PRIMARY KEY, dept_label TEXT)
+
+statement ok
+CREATE TABLE emp (id BIGINT PRIMARY KEY, emp_label TEXT, dept_id BIGINT)
+
+statement ok
+INSERT INTO dept VALUES (1, 'eng'), (2, 'sales')
+
+statement ok
+INSERT INTO emp VALUES (1, 'alice', 1), (3, 'carol', 2)
+
+query T T
+SELECT e.emp_label, d.dept_label FROM emp e JOIN dept d ON e.dept_id = d.id ORDER BY e.id
+----
+alice eng
+carol sales
+
+query T T
+SELECT e.emp_label, d.dept_label FROM emp e LEFT JOIN dept d ON e.dept_id = d.id ORDER BY e.id
+----
+alice eng
+carol sales
+
+# ⚠ 标量子查询返回多行（dept 有 2 行）——v1 需单行结果
