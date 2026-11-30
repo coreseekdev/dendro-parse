@@ -215,6 +215,10 @@ fn lower_select(
 
     let mut input = match &select.from {
         None => add_plan_op(module, block, "std.values", Vec::new(), Attrs::new()),
+        Some(src) if left_join_eliminable(select, src, meta) => {
+            // 右表按唯一键至多匹配一行且其列在连接外未被引用：LEFT JOIN 可删。
+            lower_scan(module, block, &src.items[0])?
+        }
         Some(src) => lower_from(module, block, src)?,
     };
 
@@ -833,6 +837,183 @@ fn non_negative_constant(expr: &Expr, what: &str) -> Result<usize, String> {
 // ---------------------------------------------------------------------------
 // 元数据驱动改写：唯一键覆盖 → DISTINCT 消除
 // ---------------------------------------------------------------------------
+
+// ---------------------------------------------------------------------------
+// 元数据驱动改写：LEFT JOIN 消除（右表唯一匹配且列未被外部引用）
+// ---------------------------------------------------------------------------
+
+/// `LEFT JOIN` 可安全删除的条件（保守）：
+/// 1) 恰好两项、left 边标志为 LEFT（非 RIGHT/NATURAL/CROSS/OUTER 变体）；
+/// 2) 右表是普通表（无子查询/表值函数/库限定/USING）；
+/// 3) ON 谓词是若干 `left_col = right_col` 的 AND 合取（右列可唯一覆盖）；
+/// 4) 右表在右列上存在**唯一键/主键**（至多匹配一行）；
+/// 5) 右表列（限定名或可能歧义的非限定名）在投影/WHERE/GROUP/HAVING/ORDER/
+///    LIMIT/OFFSET 中**均未被引用**（`*` 视为引用）。
+fn left_join_eliminable(
+    select: &Select,
+    src: &SrcList,
+    meta: Option<&dyn MetaProvider>,
+) -> bool {
+    let Some(meta) = meta else {
+        return false;
+    };
+    if src.items.len() != 2 {
+        return false;
+    }
+    let flags = src.items[0].jointype.0;
+    if flags & JoinFlags::LEFT == 0
+        || flags & (JoinFlags::RIGHT | JoinFlags::NATURAL | JoinFlags::CROSS) != 0
+    {
+        return false;
+    }
+    let right = &src.items[1];
+    if right.select.is_some()
+        || right.func_args.is_some()
+        || right.db.is_some()
+        || right.using.is_some()
+    {
+        return false;
+    }
+    let Some(table) = &right.table else {
+        return false;
+    };
+    let Some(on) = &right.on else {
+        return false;
+    };
+    let right_name = right
+        .alias
+        .as_ref()
+        .map(|a| a.text.clone())
+        .unwrap_or_else(|| table.text.clone());
+    let mut eq_cols = Vec::new();
+    if !collect_join_eq_cols(on, &right_name, &mut eq_cols) || eq_cols.is_empty() {
+        return false;
+    }
+    let def = match meta.table(&TableName::simple(table.text.clone())) {
+        Ok(Some(def)) => def,
+        _ => return false,
+    };
+    let covered = |cols: &[String]| {
+        !cols.is_empty()
+            && cols
+                .iter()
+                .all(|c| eq_cols.iter().any(|e| e.eq_ignore_ascii_case(c)))
+    };
+    if !(covered(&def.primary_key)
+        || def.indexes.iter().any(|i| i.unique && covered(&i.columns)))
+    {
+        return false;
+    }
+    // 右表列不得在连接之外被引用（含可能歧义的非限定名）。
+    !select_references_right(select, &right_name, &def)
+}
+
+fn collect_join_eq_cols(e: &Expr, right: &str, out: &mut Vec<String>) -> bool {
+    match e.op {
+        EOp::And => {
+            let (Some(l), Some(r)) = (e.left.as_deref(), e.right.as_deref()) else {
+                return false;
+            };
+            collect_join_eq_cols(l, right, out) && collect_join_eq_cols(r, right, out)
+        }
+        EOp::Eq => {
+            let (Some(l), Some(r)) = (e.left.as_deref(), e.right.as_deref()) else {
+                return false;
+            };
+            let (Some((lt, lc)), Some((rt, rc))) = (col_ref(l), col_ref(r)) else {
+                return false;
+            };
+            let l_is = lt.as_deref().map(|t| t.eq_ignore_ascii_case(right)).unwrap_or(false);
+            let r_is = rt.as_deref().map(|t| t.eq_ignore_ascii_case(right)).unwrap_or(false);
+            match (l_is, r_is) {
+                (true, false) => out.push(lc),
+                (false, true) => out.push(rc),
+                _ => return false,
+            }
+            true
+        }
+        _ => false,
+    }
+}
+
+fn col_ref(e: &Expr) -> Option<(Option<String>, String)> {
+    match e.op {
+        EOp::Id | EOp::Column => e
+            .tok
+            .as_ref()
+            .map(|t| (e.table.as_ref().map(|x| x.text.clone()), t.text.clone())),
+        EOp::Dot => {
+            let parts = column_parts(e).ok()?;
+            match parts.as_slice() {
+                [t, c] => Some((Some(t.clone()), c.clone())),
+                [_, t, c] => Some((Some(t.clone()), c.clone())),
+                [c] => Some((None, c.clone())),
+                _ => None,
+            }
+        }
+        _ => None,
+    }
+}
+
+fn select_references_right(select: &Select, right: &str, def: &dendro_ir::meta::TableDef) -> bool {
+    let cols: Vec<String> = def.columns.iter().map(|c| c.name.clone()).collect();
+    let mut exprs: Vec<&Expr> = select.cols.items.iter().map(|i| &i.expr).collect();
+    if let Some(w) = &select.where_ {
+        exprs.push(w);
+    }
+    if let Some(g) = &select.group_by {
+        exprs.extend(g.items.iter().map(|i| &i.expr));
+    }
+    if let Some(h) = &select.having {
+        exprs.push(h);
+    }
+    if let Some(o) = &select.order_by {
+        exprs.extend(o.items.iter().map(|i| &i.expr));
+    }
+    if let Some(l) = &select.limit {
+        exprs.push(l);
+    }
+    if let Some(o) = &select.offset {
+        exprs.push(o);
+    }
+    if select.prior.is_some() {
+        return true; // 复合查询保守不消
+    }
+    exprs
+        .into_iter()
+        .any(|e| expr_references(e, right, &cols))
+}
+
+fn expr_references(e: &Expr, right: &str, right_cols: &[String]) -> bool {
+    if e.op == EOp::Asterisk {
+        return true; // `*` 覆盖右表列
+    }
+    if e.op == EOp::Select || e.op == EOp::Exists {
+        return true; // 子查询保守不消
+    }
+    if let Some((t, c)) = col_ref(e) {
+        if let Some(t) = t {
+            return t.eq_ignore_ascii_case(right);
+        }
+        // 非限定名：若与右表列同名则无法排除歧义 → 保守视为引用。
+        if right_cols.iter().any(|rc| rc.eq_ignore_ascii_case(&c)) {
+            return true;
+        }
+    }
+    let mut hit = false;
+    if let Some(l) = &e.left {
+        hit |= expr_references(l, right, right_cols);
+    }
+    if let Some(r) = &e.right {
+        hit |= expr_references(r, right, right_cols);
+    }
+    if let Some(args) = &e.args {
+        for i in &args.items {
+            hit |= expr_references(&i.expr, right, right_cols);
+        }
+    }
+    hit
+}
 
 /// 单表来源、且投影包含某唯一键（主键或唯一索引）全部列 → 行已唯一。
 fn distinct_redundant(select: &Select, wildcard: bool, meta: &dyn MetaProvider) -> bool {

@@ -233,3 +233,137 @@ mod meta_rewrite {
         assert!(has_distinct(&m));
     }
 }
+
+// ---------------------------------------------------------------------------
+// 元数据驱动改写：LEFT JOIN 消除（右表唯一匹配 + 列未被引用）
+// ---------------------------------------------------------------------------
+
+mod join_elim {
+    use dendro_ir::meta::{
+        ColumnDef, InMemoryCatalog, IndexDef, IndexMethod, MetaProvider, Nullable, Scope, SqlType,
+        TableDef, TableName,
+    };
+    use dendro_ir::Module;
+    use dendro_parse::lowering::sqlite::parse_sqlite_to_ssa_with_meta;
+
+    fn col(name: &str, ty: SqlType, nullable: bool) -> ColumnDef {
+        ColumnDef {
+            name: name.into(),
+            ty,
+            raw: None,
+            nullable: if nullable { Nullable::Yes } else { Nullable::No },
+            default: None,
+            generated: false,
+            collation: None,
+        }
+    }
+
+    fn null_int() -> SqlType {
+        SqlType::Int { bits: 64, signed: true }
+    }
+
+    fn catalog() -> InMemoryCatalog {
+        let mut cat = InMemoryCatalog::new(true);
+        cat.put_table(TableDef {
+            name: TableName::simple("users"),
+            scope: Scope::Shared,
+            columns: vec![col("id", null_int(), false), col("name", SqlType::Text { max: None, padded: false }, true)],
+            primary_key: vec!["id".into()],
+            indexes: vec![],
+            value_types: vec![],
+            ext_fields: vec![],
+            checks: vec![],
+            sources: vec!["introspect:sqlite".into()],
+        });
+        cat.put_table(TableDef {
+            name: TableName::simple("profiles"),
+            scope: Scope::Shared,
+            columns: vec![
+                col("id", null_int(), false),
+                col("user_id", null_int(), false),
+                col("kind", null_int(), true),
+                col("bio", SqlType::Text { max: None, padded: false }, true),
+            ],
+            primary_key: vec!["id".into()],
+            indexes: vec![
+                IndexDef {
+                    name: "profiles_user".into(),
+                    columns: vec!["user_id".into()],
+                    unique: true,
+                    method: IndexMethod::BTree,
+                },
+                IndexDef {
+                    name: "profiles_kind".into(),
+                    columns: vec!["kind".into()],
+                    unique: false,
+                    method: IndexMethod::BTree,
+                },
+            ],
+            value_types: vec![],
+            ext_fields: vec![],
+            checks: vec![],
+            sources: vec!["introspect:sqlite".into()],
+        });
+        cat
+    }
+
+    fn has_join(module: &Module) -> bool {
+        module.ops.iter().any(|op| op.name == "std.join")
+    }
+
+    fn lower(sql: &str, meta: &dyn MetaProvider) -> Module {
+        parse_sqlite_to_ssa_with_meta(sql, meta)
+            .unwrap_or_else(|e| panic!("lower failed for `{sql}`: {e}"))
+            .0
+    }
+
+    #[test]
+    fn unused_unique_left_join_is_eliminated() {
+        let cat = catalog();
+        let m = lower("SELECT users.id FROM users LEFT JOIN profiles ON users.id = profiles.user_id", &cat);
+        assert!(!has_join(&m), "expected LEFT JOIN elimination");
+    }
+
+    #[test]
+    fn used_right_column_keeps_join() {
+        let cat = catalog();
+        let m = lower(
+            "SELECT users.id, profiles.bio FROM users LEFT JOIN profiles ON users.id = profiles.user_id",
+            &cat,
+        );
+        assert!(has_join(&m));
+    }
+
+    #[test]
+    fn non_unique_right_key_keeps_join() {
+        let cat = catalog();
+        let m = lower(
+            "SELECT users.id FROM users LEFT JOIN profiles ON users.id = profiles.kind",
+            &cat,
+        );
+        assert!(has_join(&m));
+    }
+
+    #[test]
+    fn inner_join_and_wildcard_keep_join() {
+        let cat = catalog();
+        assert!(has_join(&lower(
+            "SELECT users.id FROM users JOIN profiles ON users.id = profiles.user_id",
+            &cat
+        )));
+        assert!(has_join(&lower(
+            "SELECT * FROM users LEFT JOIN profiles ON users.id = profiles.user_id",
+            &cat
+        )));
+    }
+
+    #[test]
+    fn ambiguous_unqualified_reference_keeps_join() {
+        let cat = catalog();
+        // `bio` 与右表列同名（未限定）：可能指右表 → 保守保留。
+        assert!(has_join(&lower(
+            "SELECT bio FROM users LEFT JOIN profiles ON users.id = profiles.user_id",
+            &cat
+        )));
+    }
+}

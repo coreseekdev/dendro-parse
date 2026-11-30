@@ -121,3 +121,13 @@
 - 仅用 `sources` 中含 `introspect:*` 的事实？——当前实现不额外过滤：provider 由调用方
   组合（`CompositeCatalog` 保证结构事实来自 introspect）；文件-only 表的唯一键声明
   也可用于消除（文件声明即事实）。若需更严可在 `distinct_redundant` 加 provenance 门。
+
+## D-16 元数据驱动改写（第二规则：LEFT JOIN 消除）
+
+- `parse_sqlite_to_ssa_with_meta` 新增：当 `a LEFT JOIN b ON …` 满足
+  ① 右表普通表（无子查询/表值函数/库名/USING）；② ON 为若干 `left=right` 等值 AND；
+  ③ 右表右列有 **PK/唯一索引** 覆盖（至多匹配一行）；④ 右表列（含非限定同名歧义）
+  在投影/WHERE/GROUP/HAVING/ORDER/LIMIT/OFFSET **未被引用**（`*` 视为引用）时，
+  删除该 LEFT JOIN（`lower_scan` 左表）。
+- INNER/RIGHT/NATURAL/CROSS 不消除（inner 还会过滤左侧，缺 FK 保证不成立）。
+- 测试 `join_elim` 5 条（消除 / 用列 / 非唯一 / inner+wildcard / 歧义）。
