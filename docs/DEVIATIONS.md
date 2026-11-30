@@ -183,3 +183,10 @@
 - dendro-sql `pipeline`：`Mode::Gateway{target}` 且 target 方言 == source 方言时
   走 `direct=true` 直接还原（不 lower、不做元数据改写）；跨方言仍 lower+emit。
 - 测试：roundtrip 2 条保持；pipeline 新增同方言直接还原（DISTINCT 保留、module=None）。
+
+## D-29 SQLite lowering：复合 SELECT（UNION/EXCEPT/INTERSECT）→ std.setop
+
+- `select.prior`/`op` 不再是 unsupported：左=prior，右=当前体；外层 ORDER BY/LIMIT
+  在 setop 之后应用（提取 `apply_order_limit` 复用）。
+- attrs：`op`（union/except/intersect）+ `all`（UNION ALL）；与 ssa_bridge decode 对齐。
+- 测试：`compound` 2 条（UNION ALL / 外层 ORDER+LIMIT）。

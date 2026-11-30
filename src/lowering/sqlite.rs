@@ -53,7 +53,7 @@ use dendro_ir::meta::{MetaProvider, TableName};
 use dendro_ir::{Attr, BlockId, Module, Type, ValueId};
 use crate::dialect::slt;
 use crate::dialect::slt::ast::{
-    EOp, Expr, ExprList, JoinFlags, Select, SltCmd, SortDir, SrcItem, SrcList,
+    CompoundOp, EOp, Expr, ExprList, JoinFlags, Select, SltCmd, SortDir, SrcItem, SrcList,
 };
 use crate::span::Span;
 
@@ -213,6 +213,30 @@ fn lower_select(
 ) -> Result<ValueId, String> {
     reject_unsupported_clauses(select)?;
 
+    // 复合 SELECT（UNION/EXCEPT/INTERSECT）：prior 是左侧，当前节点是右侧；
+    // 外层 ORDER BY/LIMIT 作用于整体（先 setop 再修饰）。
+    if let (Some(prior), Some(op)) = (&select.prior, select.op) {
+        let mut body = select.clone();
+        body.prior = None;
+        body.op = None;
+        body.order_by = None;
+        body.limit = None;
+        body.offset = None;
+        let right = lower_select(module, block, &body, meta)?;
+        let left = lower_select(module, block, prior, meta)?;
+        let (op_name, all) = match op {
+            CompoundOp::Union => ("union", false),
+            CompoundOp::UnionAll => ("union", true),
+            CompoundOp::Except => ("except", false),
+            CompoundOp::Intersect => ("intersect", false),
+        };
+        let mut attrs = Attrs::new();
+        put_str(&mut attrs, "op", op_name);
+        put_bool(&mut attrs, "all", all);
+        let input = add_plan_op(module, block, "std.setop", vec![left, right], attrs);
+        return apply_order_limit(module, block, input, select);
+    }
+
     let mut input = match &select.from {
         None => add_plan_op(module, block, "std.values", Vec::new(), Attrs::new()),
         Some(src) if left_join_eliminable(select, src, meta) => {
@@ -297,6 +321,15 @@ fn lower_select(
         }
     }
 
+    apply_order_limit(module, block, input, select)
+}
+
+fn apply_order_limit(
+    module: &mut Module,
+    block: BlockId,
+    mut input: ValueId,
+    select: &Select,
+) -> Result<ValueId, String> {
     // ORDER BY.  `NULLS FIRST/LAST` is rejected instead of silently dropped
     // (the v1 `Plan::Sort` shape has no slot for it).
     if let Some(order) = &select.order_by {
@@ -364,15 +397,10 @@ fn lower_select(
     Ok(input)
 }
 
+
 fn reject_unsupported_clauses(select: &Select) -> Result<(), String> {
     if select.with.is_some() {
         return Err(unsupported(select.span, "WITH/CTE"));
-    }
-    if select.prior.is_some() || select.op.is_some() {
-        return Err(unsupported(
-            select.span,
-            "compound SELECT (UNION/EXCEPT/INTERSECT)",
-        ));
     }
     if select.values.is_some() {
         return Err(unsupported(select.span, "VALUES query"));

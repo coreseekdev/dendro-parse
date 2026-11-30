@@ -89,7 +89,6 @@ fn unsupported_is_explicit() {
     for (sql, needle) in [
         ("SELECT * FROM t WHERE x IN (SELECT y FROM u)", "IN (SELECT"),
         ("SELECT count(*) OVER () FROM t", "window"),
-        ("SELECT 1 UNION SELECT 2", ""),
         ("SELECT total(x) FROM t", "total"),
     ] {
         let err = parse_sqlite_to_ssa(sql)
@@ -450,5 +449,32 @@ mod cast_expr {
             op.attrs.get("data_type"),
             Some(&Attr::Str("VARCHAR(10)".into()))
         );
+    }
+}
+
+mod compound {
+    use dendro_ir::{Attr, Module};
+    use dendro_parse::lowering::sqlite::parse_sqlite_to_ssa;
+
+    #[test]
+    fn union_lowers_to_setop() {
+        let (m, _) = parse_sqlite_to_ssa("SELECT 1 UNION ALL SELECT 2").unwrap();
+        let op = m
+            .ops
+            .iter()
+            .find(|o| o.name == "std.setop")
+            .expect("std.setop");
+        assert_eq!(op.attrs.get("op"), Some(&Attr::Str("union".into())));
+        assert_eq!(op.attrs.get("all"), Some(&Attr::Bool(true)));
+        assert_eq!(op.operands.len(), 2);
+    }
+
+    #[test]
+    fn compound_keeps_outer_order_limit() {
+        let (m, _): (Module, _) =
+            parse_sqlite_to_ssa("SELECT 1 UNION SELECT 2 ORDER BY 1 LIMIT 1").unwrap();
+        assert!(m.ops.iter().any(|o| o.name == "std.setop"));
+        assert!(m.ops.iter().any(|o| o.name == "std.sort"));
+        assert!(m.ops.iter().any(|o| o.name == "std.limit"));
     }
 }
