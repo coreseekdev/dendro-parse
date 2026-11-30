@@ -213,6 +213,31 @@ fn lower_select(
 ) -> Result<ValueId, String> {
     reject_unsupported_clauses(select)?;
 
+    // 非递归 CTE：WITH 在 IR 中表达为 std.cte(plan, body) 链（晚声明先包，
+    // 使后声明可引用先声明；根发射时扁平化为单个 WITH 列表）。
+    if let Some(with) = &select.with {
+        if with.recursive {
+            return Err(unsupported(select.span, "recursive WITH/CTE"));
+        }
+        if with.ctes.is_empty() {
+            return Err(unsupported(select.span, "WITH without CTE definitions"));
+        }
+        let mut inner = select.clone();
+        inner.with = None;
+        let mut body = lower_select(module, block, &inner, meta)?;
+        for cte in with.ctes.iter().rev() {
+            let plan = lower_select(module, block, &cte.select, meta)?;
+            let mut attrs = Attrs::new();
+            put_str(&mut attrs, "name", &cte.name.text);
+            if let Some(cols) = &cte.columns {
+                let names: Vec<String> = cols.items.iter().map(|c| c.text.clone()).collect();
+                put_strings(&mut attrs, "names", &names);
+            }
+            body = add_plan_op(module, block, "std.cte", vec![plan, body], attrs);
+        }
+        return Ok(body);
+    }
+
     // 复合 SELECT（UNION/EXCEPT/INTERSECT）：prior 是左侧，当前节点是右侧；
     // 外层 ORDER BY/LIMIT 作用于整体（先 setop 再修饰）。
     if let (Some(prior), Some(op)) = (&select.prior, select.op) {
@@ -399,9 +424,6 @@ fn apply_order_limit(
 
 
 fn reject_unsupported_clauses(select: &Select) -> Result<(), String> {
-    if select.with.is_some() {
-        return Err(unsupported(select.span, "WITH/CTE"));
-    }
     if select.values.is_some() {
         return Err(unsupported(select.span, "VALUES query"));
     }

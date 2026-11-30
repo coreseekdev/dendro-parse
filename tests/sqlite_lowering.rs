@@ -478,3 +478,35 @@ mod compound {
         assert!(m.ops.iter().any(|o| o.name == "std.limit"));
     }
 }
+
+mod cte {
+    use dendro_ir::{Attr, Module};
+    use dendro_parse::lowering::sqlite::parse_sqlite_to_ssa;
+
+    #[test]
+    fn simple_cte_lowers_to_std_cte() {
+        let (m, _): (Module, _) =
+            parse_sqlite_to_ssa("WITH w AS (SELECT id FROM t) SELECT * FROM w").unwrap();
+        let op = m
+            .ops
+            .iter()
+            .find(|o| o.name == "std.cte")
+            .expect("std.cte");
+        assert_eq!(op.attrs.get("name"), Some(&Attr::Str("w".into())));
+        assert_eq!(op.operands.len(), 2);
+    }
+
+    #[test]
+    fn cte_with_column_aliases_and_chain() {
+        let (m, _): (Module, _) = parse_sqlite_to_ssa(
+            "WITH a(x) AS (SELECT 1), b AS (SELECT x FROM a) SELECT * FROM b",
+        )
+        .unwrap();
+        let ctes: Vec<_> = m.ops.iter().filter(|o| o.name == "std.cte").collect();
+        assert_eq!(ctes.len(), 2);
+        assert!(ctes.iter().any(|o| {
+            o.attrs.get("name") == Some(&Attr::Str("a".into()))
+                && o.attrs.get("names.0") == Some(&Attr::Str("x".into()))
+        }));
+    }
+}

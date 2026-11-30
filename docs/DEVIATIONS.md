@@ -190,3 +190,11 @@
   在 setop 之后应用（提取 `apply_order_limit` 复用）。
 - attrs：`op`（union/except/intersect）+ `all`（UNION ALL）；与 ssa_bridge decode 对齐。
 - 测试：`compound` 2 条（UNION ALL / 外层 ORDER+LIMIT）。
+
+## D-31 SQLite lowering：非递归 CTE → std.cte（+ 发射扁平化）
+
+- `WITH a AS (...), b AS (...)`：晚声明先包为 `std.cte(plan, body)` 链，attrs `name`/`names`；
+  与 `ssa_bridge` decode 对齐。递归 CTE 显式 unsupported（parser 对 RECURSIVE 仍 panic，记账）。
+- 发射：`plan_to_sql` 将根 CTE 链扁平化为单个 `WITH a AS (...), b AS (...) body`（避免嵌套 WITH）。
+- caps：`std.cte = native`（pg/mysql/sqlite），regen-caps。
+- 测试：cte 2 条（简单/列别名+链）。
