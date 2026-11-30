@@ -397,3 +397,38 @@ mod predicate_simplify {
         assert!(has_filter(&lower("SELECT * FROM t WHERE 1=2")));
     }
 }
+
+mod case_expr {
+    use dendro_ir::{Attr, Module};
+    use dendro_parse::lowering::sqlite::parse_sqlite_to_ssa;
+
+    fn lower(sql: &str) -> Module {
+        parse_sqlite_to_ssa(sql)
+            .unwrap_or_else(|e| panic!("lower failed for `{sql}`: {e}"))
+            .0
+    }
+
+    fn case_op(m: &Module) -> &dendro_ir::Operation {
+        m.ops
+            .iter()
+            .find(|o| o.name == "std.case")
+            .expect("std.case op")
+    }
+
+    #[test]
+    fn searched_case_lowers() {
+        let m = lower("SELECT CASE WHEN x > 0 THEN 1 ELSE 0 END FROM t");
+        let op = case_op(&m);
+        assert_eq!(op.attrs.get("operand"), Some(&Attr::Bool(false)));
+        assert_eq!(op.attrs.get("when_count"), Some(&Attr::Int(1)));
+        assert_eq!(op.attrs.get("has_else"), Some(&Attr::Bool(true)));
+    }
+
+    #[test]
+    fn operand_case_without_else_lowers() {
+        let m = lower("SELECT CASE x WHEN 1 THEN 'a' END FROM t");
+        let op = case_op(&m);
+        assert_eq!(op.attrs.get("operand"), Some(&Attr::Bool(true)));
+        assert_eq!(op.attrs.get("has_else"), Some(&Attr::Bool(false)));
+    }
+}

@@ -138,3 +138,11 @@
   整数字面量自等（`1=1`）、以及 AND 中的恒真项；全恒真则**不生成 `std.filter`**。
 - 假常量（`1=2`）保留；表达式投影等不触碰。测试 `predicate_simplify` 2 条。
 - 注意：这是 lowering 形态变化（生成式 SQL 常见），G0 语料无此类样本，故无 golden 漂移。
+
+## D-22 SQLite lowering 扩展：CASE 表达式
+
+- `EOp::Case` → `std.case`（attrs `operand`/`when_count`/`has_else`，operand 顺序
+  [base?, (when,then)…, else?]），与 dendro-sql `ssa_bridge::decode_case` 完全对齐。
+- 支持 searched `CASE WHEN …` 与 simple `CASE x WHEN …`；ELSE 可缺省。
+- 测试 `case_expr` 2 条；管道发射测试另在 dendro-sql。
+- CAST 仍不支持（需要 sqlparser 类型名回写一致，留待后续）。

@@ -1292,11 +1292,53 @@ fn lower_expr(
         EOp::Between => lower_between(module, block, expr, false),
         EOp::LikeKw => lower_like(module, block, expr, false),
         EOp::Function => lower_function(module, block, expr, predicate),
+        EOp::Case => lower_case(module, block, expr, predicate),
         other => Err(unsupported(
             expr.span,
             format!("expression operator {} in P3a", other.name()),
         )),
     }
+}
+
+/// `CASE [operand] WHEN c THEN r … [ELSE e] END`
+/// sltAST：`left` = operand（可空），`args` = [when, then, …, else?]；
+/// 长度为奇数 ⇔ 有 ELSE。
+fn lower_case(
+    module: &mut Module,
+    block: BlockId,
+    expr: &Expr,
+    predicate: bool,
+) -> Result<ValueId, String> {
+    let empty = ExprList::default();
+    let items = expr.args.as_ref().unwrap_or(&empty).items.as_slice();
+    if items.is_empty() {
+        return Err(malformed(expr, "CASE without WHEN branches"));
+    }
+    let has_operand = expr.left.is_some();
+    let has_else = items.len() % 2 == 1;
+    let pairs = items.len() / 2;
+    if pairs == 0 || (has_else && items.len() < 3) {
+        return Err(malformed(expr, "CASE shape"));
+    }
+    let mut operands = Vec::with_capacity(usize::from(has_operand) + items.len());
+    if let Some(op) = &expr.left {
+        operands.push(lower_expr(module, block, op, false)?);
+    }
+    for item in items {
+        operands.push(lower_expr(module, block, &item.expr, false)?);
+    }
+    let mut attrs = Attrs::new();
+    put_bool(&mut attrs, "operand", has_operand);
+    put_len(&mut attrs, "when_count", pairs);
+    put_bool(&mut attrs, "has_else", has_else);
+    Ok(add_expr_op(
+        module,
+        block,
+        "std.case",
+        operands,
+        attrs,
+        expr_type(predicate),
+    ))
 }
 
 fn lower_column(
