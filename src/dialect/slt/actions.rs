@@ -188,12 +188,18 @@ pub fn apply(rule: i32, rhs: &mut [Val], aux: &mut Aux) -> Result<Val, ParseErro
         r::R_typetoken_1 => Ok(Val::None), // 空类型
         r::R_typetoken_2 | r::R_typetoken_3 => {
             // typename LP signed RP / typename LP signed COMMA signed RP
+            // signed 动作未定义 → 引擎默认值可能是 Tok/Int（不是 Expr）；
+            // 这里按数值令牌解析，避免 take_expr panic，并保留 (n[,m])。
             let ty = take_type_name(rhs[0].take(), aux);
-            let n = rhs[2].take_expr();
-            let m = if rhs.len() > 4 { Some(rhs[4].take_expr()) } else { None };
+            let n = take_signed_expr(rhs[2].take(), aux);
+            let m = if rhs.len() > 4 {
+                Some(take_signed_expr(rhs[4].take(), aux))
+            } else {
+                None
+            };
             let mut ty = ty.unwrap_or_else(|| TypeName { text: String::new(), n: None, m: None, span: Span::START });
-            ty.n = Some(*n);
-            ty.m = m.map(|b| *b);
+            ty.n = Some(n);
+            ty.m = m;
             Ok(Val::TypeName(ty))
         }
         r::R_typetoken_4 => Ok(rhs[0].take()), // typetoken ::= typename
@@ -409,9 +415,9 @@ pub fn apply(rule: i32, rhs: &mut [Val], aux: &mut Aux) -> Result<Val, ParseErro
             }))
         }
         r::R_tcons_3 => {
-            // UNIQUE LP sortlist RP onconf
-            let cols = rhs[3].take_expr_list();
-            let on = rhs[5].as_int();
+            // UNIQUE LP sortlist RP onconf  (RHS: UNIQUE, LP, sortlist, RP, onconf)
+            let cols = rhs[2].take_expr_list();
+            let on = rhs[4].as_int();
             let name = aux.pending_constraint_name.take();
             Ok(Val::TableConstraint(TableConstraint::Unique {
                 name,
@@ -1158,11 +1164,23 @@ pub fn apply(rule: i32, rhs: &mut [Val], aux: &mut Aux) -> Result<Val, ParseErro
         r::R_expr_7 => {
             // expr ::= CAST LP expr AS typetoken RP {TK_CAST, zToken=type}
             let e = rhs[2].take_expr();
-            let ty = take_type_name(rhs[4].take(), aux);
+            // 不能用 take_type_name（它会清空 n/m）；CAST 需要保留 (n[,m])。
+            let ty = match rhs[4].take() {
+                Val::TypeName(t) => Some(t),
+                Val::None => None,
+                other => panic!("CAST 类型取值错误 {other:?}"),
+            };
             let span = e.span;
             let mut out = Expr::unary(EOp::Cast, span, *e);
             if let Some(ty) = ty {
-                out.tok = Some(SStr::new(ty.text, ty.span));
+                let text = match (ty.n.as_ref(), ty.m.as_ref()) {
+                    (Some(n), Some(m)) => {
+                        format!("{}({},{})", ty.text, expr_number_text(n), expr_number_text(m))
+                    }
+                    (Some(n), None) => format!("{}({})", ty.text, expr_number_text(n)),
+                    _ => ty.text,
+                };
+                out.tok = Some(SStr::new(text, ty.span));
             }
             Ok(Val::Expr(out))
         }
@@ -2374,6 +2392,27 @@ fn take_opt_type(v: Val, _aux: &Aux) -> Option<TypeName> {
 
 fn take_type_name(v: Val, aux: &Aux) -> Option<TypeName> {
     take_opt_type(v, aux)
+}
+
+/// `signed` 产生 Int/Tok/Expr；统一成整数字面量 `Expr`（TypeName.n/m 的形态）。
+fn take_signed_expr(v: Val, aux: &Aux) -> Expr {
+    match v {
+        Val::Expr(e) => *e,
+        Val::Int(i) => Expr::leaf(EOp::Integer, Span::START)
+            .with_tok(SStr::new(i.to_string(), Span::START)),
+        Val::Tok(t) => {
+            let span = t.span(aux.src);
+            Expr::leaf(EOp::Integer, span).with_tok(SStr::new(t.text(aux.src).to_string(), span))
+        }
+        other => panic!("signed 取值错误 {other:?}"),
+    }
+}
+
+fn expr_number_text(e: &Expr) -> String {
+    e.tok
+        .as_ref()
+        .map(|t| t.text.trim().to_string())
+        .unwrap_or_else(|| format!("{e:?}"))
 }
 
 fn opt_sstr(v: &Val, aux: &Aux) -> Option<SStr> {

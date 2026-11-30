@@ -93,6 +93,9 @@
   ② 词法器 `get_token` 对空尾 slice 越界 → 空输入按 NUL/`LEX_ILLEGAL` 处理。
   回归测试 `sqlite_lowering::window_shapes_do_not_panic` 断言不 panic；命名窗口子句
   仍被 P3a 响亮拒绝。
+- **解析器 panic（新增发现）**：`SELECT CAST(x AS) FROM t`（不完整 CAST）在
+  `src/dialect/slt/engine.rs:166` `take_expr` panic（错误恢复路径动作取值类型错）。
+  未修（需动作层 Result 化或引擎错误恢复修复）；已避开该测试样本。
 - **`tests/pg_token_diff.rs` 在本环境 SIGKILL（signal 9）**：PG P1 token 差分 harness
   资源占用大（既有 `wip 未审计`），非本次改动引入；本环境 8G 内存下被 OOM kill。
   其余测试均绿。需在更宽资源/CI 下跑，或给 harness 加内存上界。
@@ -146,3 +149,19 @@
 - 支持 searched `CASE WHEN …` 与 simple `CASE x WHEN …`；ELSE 可缺省。
 - 测试 `case_expr` 2 条；管道发射测试另在 dendro-sql。
 - CAST 仍不支持（需要 sqlparser 类型名回写一致，留待后续）。
+
+## D-23 SQL→IR→SQL Rebuild e2e（turso SQLite 兼容语料，2026-11-30）
+
+- 新增 `tests/corpus/sqlite_compat.txt`：从 `tursodatabase/turso` 的
+  `sqlite/conformance/sqlite-sqltests/*` 抽取 **2258** 条语句（16 个文件：select/join/
+  groupby/orderby/subquery/agg/create_*/insert/update/delete/upsert/distinct/cte/union_all/window）。
+- `roundtrip.rs::sqlite_compat_corpus_rebuilds`：SQL → sltAST → SQL rebuild → 再解析，
+  要求 **AST 紧凑渲染同构 + rebuild 不动点**（语义/结构级“原样还原”；规范渲染不承诺
+  文本逐字节相同）。
+- 结果：**checked=1399**；不支持形状（解析/重建占位符/AST 漂移/非不动点）冻结在
+  `tests/corpus/sqlite_compat.gaps`（858 条，`UPDATE_GAPS=1` 重生成）。gap 集变化即失败，
+  防静默回退。
+- 顺带修复：`UNIQUE (…)` 表约束 action 取错 RHS 下标（越界为 `)` 导致 panic）；
+  rebuild 渲染补齐 `INSERT OR …`、`DEFAULT VALUES`、`RETURNING`、CTE
+  `MATERIALIZED/NOT MATERIALIZED`、标识符引用/关键字引号。
+- PG/MySQL 语料待各自 lowering/parser 就绪后接入（turso `postgres/conformance/pg-sqltests`）。

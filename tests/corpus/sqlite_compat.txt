@@ -1,0 +1,2262 @@
+# SQLite 兼容语料（turso: tursodatabase/turso, sqlite/conformance/sqlite-sqltests/*）。
+# 用途：解析层 e2e —— SQL -> sltAST -> SQL rebuild -> 再解析，AST 紧凑渲染必须同构；
+# 对 rebuild 后再次解析的文本做不动点（idempotent）。
+# 每行一条语句（# 注释）。来源文件见行尾 `# <file>`。
+SELECT avg(age) FROM users  # agg-functions_default.sqltest
+SELECT avg(first_name) FROM users  # agg-functions_default.sqltest
+SELECT sum(age) FROM users  # agg-functions_default.sqltest
+SELECT sum(first_name) FROM users  # agg-functions_default.sqltest
+SELECT total(age) FROM users  # agg-functions_default.sqltest
+SELECT total(first_name) FROM users WHERE id < 3  # agg-functions_default.sqltest
+SELECT typeof(id) FROM users LIMIT 1  # agg-functions_default.sqltest
+SELECT count(id) FROM users  # agg-functions_default.sqltest
+SELECT count(*) FROM users  # agg-functions_default.sqltest
+SELECT count(*) FROM users WHERE true  # agg-functions_default.sqltest
+SELECT count(*) FROM users WHERE false  # agg-functions_default.sqltest
+SELECT max(age) FROM users  # agg-functions_default.sqltest
+SELECT min(age) FROM users  # agg-functions_default.sqltest
+SELECT max(first_name) FROM users  # agg-functions_default.sqltest
+SELECT min(first_name) FROM users  # agg-functions_default.sqltest
+SELECT group_concat(name) FROM products  # agg-functions_default.sqltest
+SELECT group_concat(name, ';') FROM products  # agg-functions_default.sqltest
+SELECT group_concat(name, ';' || '|') FROM products  # agg-functions_default.sqltest
+SELECT group_concat(name, id) FROM products  # agg-functions_default.sqltest
+SELECT group_concat(name, id) FROM products GROUP BY '1'  # agg-functions_default.sqltest
+SELECT string_agg(name, ',') FROM products  # agg-functions_default.sqltest
+SELECT string_agg(name, ';' || '|') FROM products  # agg-functions_default.sqltest
+SELECT string_agg(name, id) FROM products  # agg-functions_default.sqltest
+SELECT string_agg(name, id) FROM products GROUP BY '1'  # agg-functions_default.sqltest
+SELECT -max(age) FROM users  # agg-functions_default.sqltest
+SELECT +max(age) FROM users  # agg-functions_default.sqltest
+SELECT min(age) + -max(age) FROM users  # agg-functions_default.sqltest
+SELECT min(age) + +max(age) FROM users  # agg-functions_default.sqltest
+SELECT id, first_name, sum(age) FROM users LIMIT 1  # agg-functions_default.sqltest
+SELECT id, first_name, avg(age) FROM users group by last_name limit 1  # agg-functions_default.sqltest
+select first_name, last_name from users where state = 'AL' group by last_name limit 10  # agg-functions_default.sqltest
+SELECT json_group_array(name) FROM products  # agg-functions_default.sqltest
+SELECT json_group_array(json_object('name', name)) FROM products  # agg-functions_default.sqltest
+SELECT json_group_array(name) FROM products WHERE 1=0  # agg-functions_default.sqltest
+SELECT json_group_object('k', name) FROM products WHERE 1=0  # agg-functions_default.sqltest
+SELECT json(jsonb_group_array(name)) FROM products WHERE 1=0  # agg-functions_default.sqltest
+SELECT json(jsonb_group_object('k', name)) FROM products WHERE 1=0  # agg-functions_default.sqltest
+SELECT sum(distinct age), count(distinct age), avg(distinct age) FROM users  # agg-functions_default.sqltest
+select price, json_group_object(cast (id as text), name) from products group by price order by price  # agg-functions_default.sqltest
+select age, json_group_object(cast (id as text), first_name) from users where first_name like 'Am%' group by age order by age limit 5  # agg-functions_default.sqltest
+SELECT max(*) FROM users  # agg-functions_default.sqltest
+SELECT CASE WHEN max(*) > 0 THEN 1 ELSE 0 END FROM users  # agg-functions_default.sqltest
+SELECT abs(*) FROM users  # agg-functions_default.sqltest
+SELECT CASE WHEN abs(*) > 0 THEN 1 ELSE 0 END FROM users  # agg-functions_default.sqltest
+SELECT max(abs(sum(age))), sum(age) FROM users  # agg-functions_default.sqltest
+SELECT CASE WHEN max(abs(sum(age))) > 0 THEN 1 ELSE 0 END, sum(age) FROM users  # agg-functions_default.sqltest
+select printf('%d', 3.9)  # agg-functions_default.sqltest
+select format('%d', 3.9)  # agg-functions_default.sqltest
+SELECT JSON_GROUP_ARRAY(JSON_EXTRACT('{"name":"Alice"}', '$.name'))  # agg-functions_default.sqltest
+SELECT JSON_GROUP_ARRAY('{"name":"Alice"}' ->> '$.name')  # agg-functions_default.sqltest
+CREATE INDEX "idx idx" ON "t t" ("a a")  # create_index.sqltest
+CREATE TABLE "t t" ("a a")  # create_index.sqltest
+CREATE UNIQUE INDEX "unique idx idx" ON "t t" ("a a")  # create_index.sqltest
+SELECT sql FROM sqlite_schema WHERE type='index'  # create_index.sqltest
+CREATE TABLE t1(a, b)  # create_index.sqltest
+CREATE UNIQUE INDEX idx1 ON t1(a)  # create_index.sqltest
+INSERT INTO t1 VALUES(1, 1)  # create_index.sqltest
+INSERT INTO t1 VALUES(1, 2)  # create_index.sqltest
+CREATE TABLE t2(a, b, c)  # create_index.sqltest
+CREATE UNIQUE INDEX idx2 ON t2(a, b)  # create_index.sqltest
+INSERT INTO t2 VALUES(1, 2, 3)  # create_index.sqltest
+INSERT INTO t2 VALUES(1, 2, 4)  # create_index.sqltest
+CREATE TABLE t3(a)  # create_index.sqltest
+CREATE UNIQUE INDEX idx3 ON t3(a)  # create_index.sqltest
+INSERT INTO t3 VALUES(NULL)  # create_index.sqltest
+SELECT count(*) FROM t3  # create_index.sqltest
+CREATE TABLE t4(a, b)  # create_index.sqltest
+CREATE UNIQUE INDEX idx4 ON t4(a, b)  # create_index.sqltest
+INSERT INTO t4 VALUES(1, NULL)  # create_index.sqltest
+SELECT count(*) FROM t4  # create_index.sqltest
+CREATE TABLE t5(a, b)  # create_index.sqltest
+CREATE UNIQUE INDEX idx5 ON t5(a, b)  # create_index.sqltest
+INSERT INTO t5 VALUES(NULL, NULL)  # create_index.sqltest
+SELECT count(*) FROM t5  # create_index.sqltest
+CREATE INDEX idx6 ON t6(rowid)  # create_index.sqltest
+CREATE TABLE t6(x)  # create_index.sqltest
+CREATE INDEX idx7 ON t7(_rowid_)  # create_index.sqltest
+CREATE TABLE t7(x)  # create_index.sqltest
+CREATE INDEX idx8 ON t8(oid)  # create_index.sqltest
+CREATE TABLE t8(x)  # create_index.sqltest
+CREATE INDEX idx9 ON t9(rowid)  # create_index.sqltest
+CREATE TABLE t9(rowid int, x)  # create_index.sqltest
+SELECT name FROM sqlite_schema WHERE type='index'  # create_index.sqltest
+CREATE INDEX idx10 ON t10(_rowid_)  # create_index.sqltest
+CREATE TABLE t10(_rowid_ int, x)  # create_index.sqltest
+CREATE INDEX idx11 ON t11(oid)  # create_index.sqltest
+CREATE TABLE t11(oid int, x)  # create_index.sqltest
+CREATE INDEX idx12 ON t12('nonexistent')  # create_index.sqltest
+CREATE TABLE t12(c0, c1, c2)  # create_index.sqltest
+CREATE INDEX idx12b ON t12b('mycolumn')  # create_index.sqltest
+CREATE TABLE t12b(c0, c1, mycolumn)  # create_index.sqltest
+CREATE INDEX idx13 ON t13(42)  # create_index.sqltest
+CREATE TABLE t13(c0, c1)  # create_index.sqltest
+CREATE INDEX idx14 ON t14(1 + 1)  # create_index.sqltest
+CREATE TABLE t14(c0, c1)  # create_index.sqltest
+CREATE INDEX idx15 ON t15(c0 + 1)  # create_index.sqltest
+CREATE TABLE t15(c0, c1)  # create_index.sqltest
+CREATE INDEX idx_logs_created_hour ON logs(strftime('%Y-%m-%d %H:00:00', "created"))  # create_index.sqltest
+CREATE TABLE logs("created" TEXT NOT NULL)  # create_index.sqltest
+INSERT INTO logs VALUES ('2024-01-01 12:34:56'), ('2024-01-01 12:59:59')  # create_index.sqltest
+INSERT INTO logs VALUES ('2024-01-01 13:00:00')  # create_index.sqltest
+SELECT name FROM sqlite_schema WHERE type = 'index' AND name = 'idx_logs_created_hour'  # create_index.sqltest
+CREATE INDEX idx_logs_created_hour ON logs(strftime('%Y-%m-%d %H:00:00', 'now'))  # create_index.sqltest
+INSERT INTO logs VALUES ('2024-01-01 12:34:56')  # create_index.sqltest
+CREATE INDEX idx_logs_date_literal ON logs(date('2020-01-02'))  # create_index.sqltest
+SELECT name FROM sqlite_schema WHERE type = 'index' AND name = 'idx_logs_date_literal'  # create_index.sqltest
+CREATE INDEX idx16 ON t16(c0, 'nonexistent', c1)  # create_index.sqltest
+CREATE TABLE t16(c0, c1, c2)  # create_index.sqltest
+CREATE INDEX idx17 ON t17(c0 || 'suffix')  # create_index.sqltest
+CREATE TABLE t17(c0, c1)  # create_index.sqltest
+CREATE INDEX idx18 ON t18((((('mycol')))))  # create_index.sqltest
+CREATE TABLE t18(mycol, other)  # create_index.sqltest
+CREATE INDEX idx19 ON t19((((('nonexistent')))))  # create_index.sqltest
+CREATE TABLE t19(c0, c1)  # create_index.sqltest
+CREATE INDEX i ON t(sqlite_version())  # create_index.sqltest
+CREATE TABLE t(x)  # create_index.sqltest
+CREATE INDEX i2 ON t2(turso_version())  # create_index.sqltest
+CREATE TABLE t2(x)  # create_index.sqltest
+CREATE INDEX i3 ON t3(sqlite_source_id())  # create_index.sqltest
+CREATE TABLE t3(x)  # create_index.sqltest
+CREATE TABLE t4 (a, unique(b))  # create_table.sqltest
+CREATE TABLE t2 (a,b, unique(a,b), primary key(a,b))  # create_table.sqltest
+CREATE TABLE t4 (a,b, primary key(a,b), unique(a))  # create_table.sqltest
+CREATE TABLE t (true INTEGER, false INTEGER, b INTEGER, PRIMARY KEY (true, b), UNIQUE (false, b))  # create_table.sqltest
+INSERT INTO t VALUES (1, 2, 3)  # create_table.sqltest
+INSERT OR IGNORE INTO t VALUES (1, 4, 3)  # create_table.sqltest
+INSERT OR IGNORE INTO t VALUES (5, 2, 3)  # create_table.sqltest
+SELECT count(*) FROM t  # create_table.sqltest
+CREATE TABLE `databases` (`id` integer PRIMARY KEY AUTOINCREMENT,`created_at` datetime,`updated_at` datetime,`deleted_at` datetime,`hostname` text NOT NULL,`namespace` text,`address` text,`primary_address` text,`local` numeric,`allowed_ips` text, CONSTRAINT `uni_databases_hostname` UNIQUE (`hostname`))  # create_table.sqltest
+create table u(x integer unique primary key)  # create_table.sqltest
+insert into u values (1),(2),(3)  # create_table.sqltest
+select * from u where x > 2  # create_table.sqltest
+create table ''('' INTEGER) strict  # create_table.sqltest
+insert into '' values(9)  # create_table.sqltest
+select * from ''  # create_table.sqltest
+CREATE TABLE t(a primary key, b primary key)  # create_table.sqltest
+CREATE TABLE t(a primary key, b,c, primary key(b,c))  # create_table.sqltest
+CREATE TABLE t(a,b,c,d,primary key(a,b), primary key(c,d))  # create_table.sqltest
+CREATE TABLE t(a primary key primary key)  # create_table.sqltest
+-- should allow regular update and not throw unique constraint select count(*) from t where rowid = 1  # create_table.sqltest
+create table t(rowid, a)  # create_table.sqltest
+insert into t values (1,2), (2,3), (3,4)  # create_table.sqltest
+update t set rowid = 1  # create_table.sqltest
+CREATE TABLE t(a, a)  # create_table.sqltest
+CREATE TABLE t(A, a)  # create_table.sqltest
+CREATE TABLE t("a", a)  # create_table.sqltest
+CREATE TABLE v_same(x INT)  # create_table.sqltest
+CREATE VIEW v_same AS SELECT 1  # create_table.sqltest
+CREATE TABLE t_same(x INT)  # create_table.sqltest
+CREATE VIEW t_same AS SELECT 1  # create_table.sqltest
+CREATE INDEX i_same ON t1(x)  # create_table.sqltest
+CREATE TABLE t1(x)  # create_table.sqltest
+CREATE VIEW i_same AS SELECT 1  # create_table.sqltest
+CREATE INDEX ix_same ON t4(w)  # create_table.sqltest
+CREATE TABLE t4(w)  # create_table.sqltest
+CREATE VIEW ix_same AS SELECT 1  # create_table.sqltest
+CREATE INDEX i_same ON t2(y)  # create_table.sqltest
+CREATE TABLE i_same(x INT)  # create_table.sqltest
+CREATE TABLE t2(y)  # create_table.sqltest
+CREATE INDEX ix_same ON t3(z)  # create_table.sqltest
+CREATE TABLE ix_same(x INT)  # create_table.sqltest
+CREATE TABLE t3(z)  # create_table.sqltest
+SELECT a from t  # create_table.sqltest
+create table t(id integer primary key, a default true)  # create_table.sqltest
+insert into t (id) values (1)  # create_table.sqltest
+create table t(id integer primary key, a default false)  # create_table.sqltest
+CREATE TABLE t(a AS (123))  # create_table.sqltest
+CREATE TABLE t ( a INTEGER CONSTRAINT c PRIMARY KEY, b, d CONSTRAINT e )  # create_table.sqltest
+INSERT INTO t (a, b, d) VALUES (10, 'left', 'right')  # create_table.sqltest
+SELECT a, b, d FROM t  # create_table.sqltest
+CREATE TABLE t( a INTEGER CONSTRAINT c PRIMARY KEY, b CONSTRAINT d )  # create_table.sqltest
+INSERT INTO t VALUES(1, 'x')  # create_table.sqltest
+INSERT OR IGNORE INTO t VALUES(1, 'y')  # create_table.sqltest
+SELECT count(*), min(b), max(b) FROM t  # create_table.sqltest
+CREATE TABLE "x' and 0 union select 'table','t2','t2',2,'create table t2(z)' --"(a)  # create_table.sqltest
+INSERT INTO t VALUES('test')  # create_table.sqltest
+PRAGMA integrity_check  # create_table.sqltest
+SELECT * FROM t  # create_table.sqltest
+SELECT count(*) FROM sqlite_schema WHERE type = 'table' AND name = 't2'  # create_table.sqltest
+CREATE TABLE t_pkc(a, PRIMARY KEY(a COLLATE NOCASE))  # create_table.sqltest
+INSERT INTO t_pkc VALUES ('X')  # create_table.sqltest
+INSERT INTO t_pkc VALUES ('x')  # create_table.sqltest
+CREATE TABLE t_uqc(a, UNIQUE(a COLLATE NOCASE))  # create_table.sqltest
+INSERT INTO t_uqc VALUES ('X')  # create_table.sqltest
+INSERT INTO t_uqc VALUES ('x')  # create_table.sqltest
+CREATE TABLE t_pkd(a, PRIMARY KEY(a COLLATE NOCASE DESC))  # create_table.sqltest
+INSERT INTO t_pkd VALUES ('b'), ('A'), ('C')  # create_table.sqltest
+SELECT a FROM t_pkd ORDER BY a COLLATE NOCASE  # create_table.sqltest
+CREATE TABLE IF NOT EXISTS t(a INTEGER PRIMARY KEY AUTOINCREMENT) WITHOUT ROWID  # create_table.sqltest
+CREATE TABLE IF NOT EXISTS t(a, a)  # create_table.sqltest
+SELECT 'ok'  # create_table.sqltest
+WITH t AS (SELECT 1 as x) SELECT * FROM t  # cte.sqltest
+WITH t1 AS (SELECT 1 as x), t2 AS (SELECT 2 as y) SELECT * FROM t1, t2  # cte.sqltest
+WITH t AS MATERIALIZED (SELECT 1 as x, 2 as y) SELECT x, y FROM t  # cte.sqltest
+WITH t AS NOT MATERIALIZED (SELECT 1 as x) SELECT * FROM t  # cte.sqltest
+WITH t1 AS MATERIALIZED (SELECT 1 as a), t2 AS NOT MATERIALIZED (SELECT 2 as b), t3 AS (SELECT 3 as c) SELECT * FROM t1, t2, t3  # cte.sqltest
+WITH t AS MATERIALIZED (SELECT random() as r) SELECT (SELECT r FROM t) = (SELECT r FROM t) as same  # cte.sqltest
+WITH a AS (SELECT 1 as x), b AS (SELECT x FROM a), c AS (SELECT x FROM b), d AS (SELECT x FROM c) SELECT * FROM d  # cte.sqltest
+CREATE TABLE t (x INT)  # cte.sqltest
+INSERT INTO t VALUES (1)  # cte.sqltest
+WITH c1 AS (SELECT x FROM t), c2 AS (SELECT x FROM c1), c3 AS (SELECT x FROM c2), c4 AS (SELECT x FROM c3), c5 AS (SELECT x FROM c4), c6 AS (SELECT x FROM c5), c7 AS (SELECT x FROM c6) SELECT * FROM c7  # cte.sqltest
+WITH t AS (SELECT 1 as x UNION SELECT 2) SELECT * FROM t ORDER BY 1  # cte.sqltest
+WITH t AS (SELECT 1 as x UNION ALL SELECT 2) SELECT * FROM t ORDER BY 1  # cte.sqltest
+WITH t AS (SELECT 1 as x INTERSECT SELECT 1) SELECT * FROM t  # cte.sqltest
+WITH t AS (SELECT 1 as x EXCEPT SELECT 2) SELECT * FROM t  # cte.sqltest
+WITH t AS (SELECT 1 as x UNION SELECT 2 UNION SELECT 3) SELECT * FROM t ORDER BY 1  # cte.sqltest
+WITH t AS (SELECT 1 as x UNION SELECT 2), u AS (SELECT * FROM t) SELECT * FROM u ORDER BY 1  # cte.sqltest
+WITH t AS (SELECT 1 as x UNION SELECT 2) SELECT * FROM t as a, t as b ORDER BY 1, 2  # cte.sqltest
+WITH t AS (SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3) SELECT COUNT(*) FROM t  # cte.sqltest
+WITH t AS (SELECT 1 UNION SELECT 2 UNION SELECT 3 LIMIT 2) SELECT * FROM t ORDER BY 1  # cte.sqltest
+WITH t AS (SELECT 1 UNION SELECT 2 LIMIT 1) SELECT * FROM t  # cte.sqltest
+WITH t AS (SELECT 1 UNION SELECT 2 UNION SELECT 3 LIMIT 2 OFFSET 1) SELECT * FROM t ORDER BY 1  # cte.sqltest
+WITH t AS (SELECT 1 INTERSECT SELECT 1 LIMIT 1) SELECT * FROM t  # cte.sqltest
+WITH t AS (SELECT 1 UNION SELECT 2 EXCEPT SELECT 2 LIMIT 2) SELECT * FROM t  # cte.sqltest
+WITH c AS (SELECT 1 as x) INSERT INTO t SELECT * FROM c  # cte.sqltest
+SELECT * FROM t ORDER BY 1  # cte.sqltest
+WITH c AS (SELECT 1 UNION SELECT 2 UNION SELECT 3) INSERT INTO t SELECT * FROM c  # cte.sqltest
+WITH a AS (SELECT 1 as x), b AS (SELECT x + 10 FROM a) INSERT INTO t SELECT * FROM b  # cte.sqltest
+INSERT INTO t VALUES (1),(2),(3)  # cte.sqltest
+WITH vals AS (SELECT 1 as x) DELETE FROM t WHERE x IN (SELECT x FROM vals)  # cte.sqltest
+INSERT INTO t VALUES (1),(2),(3),(4)  # cte.sqltest
+WITH odd AS (SELECT 1 UNION SELECT 3) DELETE FROM t WHERE x IN (SELECT * FROM odd)  # cte.sqltest
+WITH a AS (SELECT 1 as x), b AS (SELECT x FROM a) DELETE FROM t WHERE x IN (SELECT x FROM b)  # cte.sqltest
+WITH vals AS (SELECT 1 as x) UPDATE t SET x = x + 10 WHERE x IN (SELECT x FROM vals)  # cte.sqltest
+WITH a AS (SELECT 2 as x), b AS (SELECT x FROM a) UPDATE t SET x = x * 100 WHERE x IN (SELECT x FROM b)  # cte.sqltest
+INSERT INTO t VALUES (1),(2),(3),(4),(5)  # cte.sqltest
+WITH low AS (SELECT 1 UNION SELECT 2), high AS (SELECT 4 UNION SELECT 5) DELETE FROM t WHERE x IN (SELECT * FROM low) OR x IN (SELECT * FROM high)  # cte.sqltest
+CREATE TABLE t(x, y)  # cte.sqltest
+INSERT INTO t VALUES (1, 10), (2, 20), (3, 30)  # cte.sqltest
+WITH vals AS (SELECT 2 as v) DELETE FROM t WHERE x IN (SELECT v FROM vals) AND y IN (SELECT v * 10 FROM vals)  # cte.sqltest
+WITH c AS (SELECT 42 as x) INSERT INTO t SELECT * FROM c RETURNING x  # cte.sqltest
+WITH vals AS (SELECT 2 as x) DELETE FROM t WHERE x IN (SELECT x FROM vals) RETURNING x  # cte.sqltest
+WITH vals AS (SELECT 1 as x) UPDATE t SET x = x + 100 WHERE x IN (SELECT x FROM vals) RETURNING x  # cte.sqltest
+CREATE TABLE t(a INTEGER PRIMARY KEY, b)  # cte.sqltest
+INSERT INTO t VALUES(1, 2)  # cte.sqltest
+WITH c(v) AS (SELECT 9) UPDATE t SET a = c.v  # cte.sqltest
+CREATE TABLE t(a, b)  # cte.sqltest
+INSERT INTO t VALUES(1, 10), (2, 20), (3, 30)  # cte.sqltest
+SELECT * FROM t ORDER BY a  # cte.sqltest
+WITH c AS (SELECT 1 as v) UPDATE t SET b = 99 WHERE a IN (SELECT v FROM c)  # cte.sqltest
+WITH a AS (SELECT 2 as x), b AS (SELECT x FROM a) UPDATE t SET b = b + 100 WHERE a IN (SELECT x FROM b)  # cte.sqltest
+INSERT INTO t VALUES(1, 10), (2, 20), (3, 30), (4, 40)  # cte.sqltest
+WITH targets AS (SELECT 1 as v UNION ALL SELECT 3) UPDATE t SET b = -b WHERE a IN (SELECT v FROM targets)  # cte.sqltest
+WITH c(v) AS (SELECT 42) UPDATE t SET b = (SELECT v FROM c) WHERE a = 1  # cte.sqltest
+WITH c(v) AS (SELECT 9) UPDATE t SET a = (SELECT v FROM c) WHERE a = 1  # cte.sqltest
+INSERT INTO t VALUES(1, 2), (3, 4)  # cte.sqltest
+WITH c AS (SELECT 1 as id, 100 as newval) UPDATE t SET a = (SELECT newval FROM c), b = 0 WHERE a = (SELECT id FROM c)  # cte.sqltest
+WITH x AS (SELECT 1 as id), y AS (SELECT 99 as val) UPDATE t SET b = (SELECT val FROM y) WHERE a IN (SELECT id FROM x)  # cte.sqltest
+WITH c AS (SELECT 1 as v) UPDATE t SET b = b + 50 WHERE a IN (SELECT v FROM c) RETURNING a, b  # cte.sqltest
+WITH c(v) AS (SELECT 9) UPDATE t SET a = (SELECT v FROM c) WHERE a = 1 RETURNING a, b  # cte.sqltest
+CREATE INDEX idx_b ON t(b)  # cte.sqltest
+INSERT INTO t VALUES(1, 10), (2, 20)  # cte.sqltest
+CREATE TABLE t(a INTEGER PRIMARY KEY, b TEXT)  # cte.sqltest
+INSERT INTO t VALUES(1, 'old'), (2, 'keep')  # cte.sqltest
+WITH c AS (SELECT 1 as target, 'new' as replacement) UPDATE t SET b = (SELECT replacement FROM c) WHERE a = (SELECT target FROM c) RETURNING *  # cte.sqltest
+WITH snapshot AS (SELECT a, b FROM t WHERE b > 15) UPDATE t SET b = 0 WHERE a IN (SELECT a FROM snapshot)  # cte.sqltest
+INSERT INTO t VALUES(1, 100), (2, 200)  # cte.sqltest
+WITH vals AS (SELECT a, b FROM t WHERE a = 2) UPDATE t SET b = (SELECT b FROM vals) WHERE a = 1  # cte.sqltest
+WITH totals AS (SELECT SUM(b) as s FROM t) UPDATE t SET b = (SELECT s FROM totals) WHERE a = 1  # cte.sqltest
+WITH top AS (SELECT a FROM t ORDER BY b DESC LIMIT 2) UPDATE t SET b = 0 WHERE a IN (SELECT a FROM top)  # cte.sqltest
+WITH c AS (SELECT 999 as v) UPDATE t SET b = 0 WHERE a IN (SELECT v FROM c)  # cte.sqltest
+INSERT INTO t VALUES(1, 10)  # cte.sqltest
+WITH empty AS (SELECT a FROM t WHERE 0) UPDATE t SET b = 0 WHERE a IN (SELECT a FROM empty)  # cte.sqltest
+CREATE TABLE t(a INTEGER PRIMARY KEY, b, c)  # cte.sqltest
+INSERT INTO t VALUES(1, 'old_b', 'old_c')  # cte.sqltest
+WITH vals AS (SELECT 'new_b' as b, 'new_c' as c) UPDATE t SET b = (SELECT b FROM vals), c = (SELECT c FROM vals) WHERE a = 1  # cte.sqltest
+WITH c AS (SELECT 2 as v) DELETE FROM t WHERE a IN (SELECT v FROM c)  # cte.sqltest
+CREATE TABLE t(a INTEGER, b TEXT UNIQUE)  # cte.sqltest
+INSERT INTO t VALUES(1, 'x'), (2, 'y')  # cte.sqltest
+WITH c AS (SELECT 'x' as v) UPDATE t SET a = 99 WHERE b IN (SELECT v FROM c)  # cte.sqltest
+WITH c AS (SELECT 0 as v) UPDATE t SET b = (SELECT v FROM c)  # cte.sqltest
+WITH c AS (SELECT 2 as v) DELETE FROM t WHERE a IN (SELECT v FROM c) RETURNING a, b  # cte.sqltest
+WITH t1 AS (SELECT 1 AS x UNION SELECT 2), t2 AS (SELECT x FROM t1) SELECT * FROM t2 ORDER BY 1  # cte.sqltest
+WITH t1 AS (SELECT 1 AS x UNION ALL SELECT 2), t2 AS (SELECT x FROM t1 WHERE x > 0) SELECT * FROM t2 ORDER BY 1  # cte.sqltest
+WITH t1 AS (SELECT 1 AS x INTERSECT SELECT 1), t2 AS (SELECT x FROM t1) SELECT * FROM t2  # cte.sqltest
+WITH t1 AS (SELECT 1 AS x EXCEPT SELECT 2), t2 AS (SELECT x FROM t1) SELECT * FROM t2  # cte.sqltest
+WITH t1 AS (SELECT 1 AS a, 2 AS b UNION SELECT 3, 4), t2 AS (SELECT a, b, a + b AS sum FROM t1) SELECT * FROM t2 ORDER BY a  # cte.sqltest
+SELECT * FROM (SELECT 1 UNION SELECT 2) ORDER BY 1  # cte.sqltest
+SELECT * FROM (SELECT 1 UNION ALL SELECT 2) ORDER BY 1  # cte.sqltest
+SELECT * FROM (SELECT 1 INTERSECT SELECT 1)  # cte.sqltest
+SELECT * FROM (SELECT 1 EXCEPT SELECT 2)  # cte.sqltest
+SELECT * FROM (SELECT 1 UNION SELECT 2) AS t ORDER BY 1  # cte.sqltest
+SELECT COUNT(*), SUM(val) FROM (SELECT 1 AS val UNION ALL SELECT 2 UNION ALL SELECT 3)  # cte.sqltest
+WITH t AS (SELECT 1 AS x) SELECT (SELECT x FROM t) AS subq  # cte.sqltest
+WITH t AS (SELECT 1 AS x UNION ALL SELECT 2 UNION ALL SELECT 3) SELECT (SELECT SUM(x) FROM t) AS total  # cte.sqltest
+CREATE TABLE tbl(id)  # cte.sqltest
+INSERT INTO tbl VALUES (1),(2)  # cte.sqltest
+WITH c AS (SELECT 100 AS val) SELECT id, (SELECT val FROM c) AS const FROM tbl ORDER BY id  # cte.sqltest
+WITH a AS (SELECT 10 AS x), b AS (SELECT 20 AS y) SELECT (SELECT x FROM a), (SELECT y FROM b)  # cte.sqltest
+WITH a AS (SELECT 5 AS x), b AS (SELECT x * 2 AS y FROM a) SELECT (SELECT y FROM b)  # cte.sqltest
+WITH t AS (SELECT 1 UNION SELECT 2 UNION SELECT 3) SELECT (SELECT COUNT(*) FROM t)  # cte.sqltest
+WITH t(a, b) AS (SELECT 1, 2) SELECT * FROM t  # cte.sqltest
+WITH t(a, b) AS (SELECT 1, 2) SELECT a, b FROM t  # cte.sqltest
+WITH t(x, y) AS (SELECT 1 as a, 2 as b) SELECT x, y FROM t  # cte.sqltest
+WITH t(sum, product) AS (SELECT 3 + 4, 3 * 4) SELECT sum, product FROM t  # cte.sqltest
+WITH t1(a) AS (SELECT 1), t2(b) AS (SELECT 2) SELECT a, b FROM t1, t2  # cte.sqltest
+WITH t1(a, b) AS (SELECT 1, 2), t2(x, y) AS (SELECT a, b FROM t1) SELECT x, y FROM t2  # cte.sqltest
+CREATE TABLE t1(a INTEGER PRIMARY KEY, b TEXT, c INTEGER)  # cte.sqltest
+CREATE TABLE t2(x INTEGER PRIMARY KEY)  # cte.sqltest
+INSERT INTO t1 VALUES(1, 'hello', 10)  # cte.sqltest
+INSERT INTO t2 VALUES(1)  # cte.sqltest
+SELECT count(*) FROM t2  # cte.sqltest
+WITH cte(col0) AS (SELECT * FROM t1) DELETE FROM t2 WHERE x = 1  # cte.sqltest
+CREATE TABLE t2(x INTEGER PRIMARY KEY, y TEXT)  # cte.sqltest
+INSERT INTO t2 VALUES(1, 'yes')  # cte.sqltest
+SELECT y FROM t2  # cte.sqltest
+WITH cte(col0) AS (SELECT * FROM t1) UPDATE t2 SET y = 'no' WHERE x = 1  # cte.sqltest
+WITH cte(col0) AS (SELECT * FROM t1) SELECT 42  # cte.sqltest
+WITH cte_ok(x, y, z) AS (SELECT * FROM t1), cte_bad(col0) AS (SELECT * FROM t1) SELECT x, y, z FROM cte_ok  # cte.sqltest
+CREATE TABLE t(a)  # cte.sqltest
+WITH test AS (SELECT 99 as x) INSERT INTO t VALUES ((SELECT x FROM test))  # cte.sqltest
+WITH test AS (SELECT 1 as x, 2 as y) INSERT INTO t VALUES ((SELECT x FROM test), (SELECT y FROM test))  # cte.sqltest
+WITH test AS (SELECT 10 as x) INSERT INTO t VALUES ((SELECT x FROM test)), ((SELECT x + 1 FROM test))  # cte.sqltest
+WITH test AS (SELECT 99 as x) INSERT INTO t VALUES (1) RETURNING (SELECT x FROM test)  # cte.sqltest
+WITH test AS (SELECT 1 as x, 2 as y) INSERT INTO t VALUES (100) RETURNING (SELECT x FROM test), (SELECT y FROM test)  # cte.sqltest
+INSERT INTO t VALUES (1), (2), (3)  # cte.sqltest
+WITH test AS (SELECT 99 as x) DELETE FROM t WHERE a = 2 RETURNING (SELECT x FROM test)  # cte.sqltest
+WITH test AS (SELECT 99 as x) UPDATE t SET a = 10 WHERE a = 1 RETURNING (SELECT x FROM test)  # cte.sqltest
+WITH test AS (SELECT 42 as x) INSERT INTO t VALUES ((SELECT x FROM test)) RETURNING (SELECT x + 1 FROM test)  # cte.sqltest
+CREATE INDEX i ON t(a)  # cte.sqltest
+WITH c AS (SELECT 0 c0 FROM(SELECT*FROM t)x) SELECT*FROM(SELECT*FROM c,c c2 JOIN(SELECT 1)u ON c2.c0=0)y  # cte.sqltest
+INSERT INTO t VALUES (1),(2)  # cte.sqltest
+WITH t AS (SELECT 1), t AS (SELECT 2) SELECT * FROM t  # cte.sqltest
+WITH cte AS (SELECT 1 y) SELECT cte.y FROM t ORDER BY EXISTS (SELECT 1 FROM cte)  # cte.sqltest
+WITH x AS (SELECT nosuch FROM t) SELECT (SELECT 1)  # cte.sqltest
+WITH x AS (SELECT * FROM nosuchtab) SELECT a FROM t WHERE a IN (SELECT 1)  # cte.sqltest
+WITH x AS (SELECT nosuch FROM t) SELECT a FROM t LIMIT (SELECT 1)  # cte.sqltest
+WITH x AS (SELECT nosuch FROM t) SELECT a FROM t ORDER BY (SELECT 1)  # cte.sqltest
+WITH x AS (SELECT nosuch FROM t) SELECT count(*) FROM t HAVING (SELECT 1)  # cte.sqltest
+WITH x AS (SELECT nosuch FROM t) SELECT * FROM t, (SELECT 2)  # cte.sqltest
+WITH x AS (SELECT nosuch FROM t) VALUES ((SELECT 3))  # cte.sqltest
+SELECT (WITH x AS (SELECT nosuch FROM t) SELECT (SELECT 3))  # cte.sqltest
+WITH x AS (SELECT nosuch FROM t), y AS (SELECT * FROM x) SELECT (SELECT 1)  # cte.sqltest
+SELECT a FROM t  # cte.sqltest
+WITH x AS (SELECT nosuch FROM t) UPDATE t SET a = (SELECT 2)  # cte.sqltest
+WITH x AS (SELECT nosuch FROM t) UPDATE t SET a = a + 1  # cte.sqltest
+SELECT a FROM t ORDER BY a  # cte.sqltest
+WITH x AS (SELECT nosuch FROM t) INSERT INTO t SELECT (SELECT 5)  # cte.sqltest
+WITH x AS (SELECT nosuch FROM t) INSERT INTO t VALUES (6)  # cte.sqltest
+WITH x AS (SELECT nosuch FROM t) INSERT INTO t VALUES (7) RETURNING (SELECT 8)  # cte.sqltest
+WITH x AS (SELECT nosuch FROM t) DELETE FROM t WHERE a = 7  # cte.sqltest
+WITH x AS (SELECT nosuch FROM t) DELETE FROM t WHERE a IN (SELECT 7)  # cte.sqltest
+CREATE VIEW v AS WITH x AS (SELECT nosuch FROM t) SELECT (SELECT 1) AS c  # cte.sqltest
+SELECT c FROM v  # cte.sqltest
+WITH x AS (SELECT nosuch FROM t) SELECT (SELECT 1 FROM x)  # cte.sqltest
+WITH x AS (SELECT 1 a), y AS (SELECT a FROM x) SELECT (SELECT a FROM y)  # cte.sqltest
+WITH x AS (SELECT 2 a) SELECT (WITH z AS (SELECT a FROM x) SELECT a FROM z)  # cte.sqltest
+WITH x AS (SELECT 3 a), y AS (SELECT (WITH z AS (SELECT a FROM x) SELECT a FROM z) b) SELECT * FROM y  # cte.sqltest
+WITH x AS (SELECT 4 a) SELECT sum(a) OVER w FROM x WINDOW w AS (ORDER BY (SELECT a FROM x))  # cte.sqltest
+CREATE TABLE cte_dup_table(x)  # cte.sqltest
+CREATE VIEW cte_dup_view AS WITH cte AS (SELECT 1), cte AS (SELECT 2) SELECT * FROM cte_dup_table  # cte.sqltest
+CREATE VIEW v AS SELECT 1 as val  # cte.sqltest
+CREATE TABLE t(x TEXT)  # cte.sqltest
+INSERT INTO t VALUES('from_table')  # cte.sqltest
+WITH v AS (SELECT 'from_cte' as val) SELECT * FROM v  # cte.sqltest
+WITH t AS (SELECT 'from_cte' as x) SELECT * FROM t  # cte.sqltest
+WITH v AS (SELECT * FROM v) SELECT * FROM v  # cte.sqltest
+WITH t AS (SELECT * FROM t) SELECT * FROM t  # cte.sqltest
+CREATE TABLE other(y TEXT)  # cte.sqltest
+INSERT INTO other VALUES('from_other')  # cte.sqltest
+WITH t AS (SELECT y as x FROM other) SELECT * FROM t  # cte.sqltest
+CREATE VIEW v AS SELECT * FROM t  # cte.sqltest
+WITH t AS (SELECT 'from_cte' as x) SELECT * FROM v  # cte.sqltest
+WITH cte0 AS (SELECT -13 AS c0_0 UNION SELECT -14 UNION SELECT 19 UNION SELECT -13), cte2 AS (SELECT c0_0 AS c2_0 FROM cte0) SELECT t1.c2_0, t2.c0_0 FROM cte2 t1 INNER JOIN cte0 t2 ON t1.c2_0 = t2.c0_0 ORDER BY 1, 2  # cte.sqltest
+WITH cte AS (VALUES (1), (2), (3)) SELECT * FROM cte t1 INNER JOIN cte t2 ON t1.column1 = t2.column1 ORDER BY 1, 2  # cte.sqltest
+WITH cte AS (SELECT 1 AS x UNION ALL SELECT 1 UNION ALL SELECT 2) SELECT a.x, b.x FROM cte a INNER JOIN cte b ON a.x = b.x ORDER BY 1, 2  # cte.sqltest
+WITH cte AS (SELECT 1 AS x UNION SELECT 2 UNION SELECT 3) SELECT a.x, b.x FROM cte a, cte b WHERE a.x = b.x ORDER BY 1  # cte.sqltest
+WITH cte AS (SELECT 1 AS x INTERSECT SELECT 1) SELECT a.x, b.x FROM cte a, cte b WHERE a.x = b.x  # cte.sqltest
+WITH cte AS (SELECT 1 AS x UNION SELECT 2 EXCEPT SELECT 2) SELECT a.x, b.x FROM cte a, cte b WHERE a.x = b.x  # cte.sqltest
+WITH cte AS (SELECT 1 AS a) SELECT EXISTS (WITH cte AS (SELECT 2 AS b) SELECT * FROM cte)  # cte.sqltest
+WITH cte AS (SELECT 100 AS v) SELECT (WITH cte AS (SELECT 200 AS v) SELECT v FROM cte)  # cte.sqltest
+WITH cte AS (SELECT 100 AS v) SELECT v, (WITH cte AS (SELECT 200 AS v) SELECT v FROM cte) AS inner_v FROM cte  # cte.sqltest
+WITH cte AS (SELECT 1 AS lvl) SELECT ( WITH cte AS (SELECT 2 AS lvl) SELECT ( WITH cte AS (SELECT 3 AS lvl) SELECT lvl FROM cte ) )  # cte.sqltest
+WITH cte AS (SELECT 1 AS a, 2 AS b) SELECT (WITH cte AS (SELECT 99 AS z) SELECT z FROM cte)  # cte.sqltest
+CREATE TABLE cte_shadow_t(x INTEGER)  # cte.sqltest
+DROP TABLE cte_shadow_t  # cte.sqltest
+INSERT INTO cte_shadow_t VALUES(1)  # cte.sqltest
+INSERT INTO cte_shadow_t VALUES(2)  # cte.sqltest
+WITH cte AS (SELECT x FROM cte_shadow_t WHERE x = 1) SELECT * FROM cte UNION ALL SELECT * FROM (WITH cte AS (SELECT x FROM cte_shadow_t WHERE x = 2) SELECT * FROM cte)  # cte.sqltest
+WITH cte AS (SELECT 'outer' AS src) SELECT * FROM (WITH cte AS (SELECT 'inner' AS src) SELECT * FROM cte)  # cte.sqltest
+WITH t AS (WITH t AS (SELECT 7) SELECT * FROM (SELECT * FROM t)) SELECT * FROM (SELECT * FROM t)  # cte.sqltest
+SELECT (WITH t AS (SELECT 'from_cte') SELECT * FROM (SELECT * FROM t)) FROM t  # cte.sqltest
+WITH t AS (SELECT 'outer') SELECT (WITH t AS (SELECT 'inner') SELECT * FROM (SELECT * FROM t)) FROM t  # cte.sqltest
+WITH t AS (SELECT 5) SELECT (WITH t AS (SELECT 7) SELECT (SELECT * FROM t)), (WITH t AS (SELECT 7) SELECT 7 IN (SELECT * FROM t)) FROM t  # cte.sqltest
+WITH t AS (WITH t AS (SELECT 7) SELECT (SELECT * FROM t)), u AS (WITH u AS (SELECT 8) SELECT 1 WHERE EXISTS (SELECT * FROM u)) SELECT * FROM t, u  # cte.sqltest
+WITH cte AS (SELECT 1 AS a) SELECT (WITH cte AS (SELECT 2 AS a) SELECT a FROM cte) + 10  # cte.sqltest
+CREATE TABLE t(x INTEGER, y TEXT)  # cte.sqltest
+INSERT INTO t VALUES (1, 'a'), (2, 'b')  # cte.sqltest
+WITH cte AS (SELECT x, y FROM t) SELECT CAST(TOTAL(y) AS INTEGER), x, x FROM cte WHERE x > 999  # cte.sqltest
+SELECT CAST(TOTAL(y) AS INTEGER), x, x FROM (SELECT x, y FROM t) sub WHERE x > 999  # cte.sqltest
+WITH c AS (SELECT 1 x) SELECT (SELECT c.x) FROM c t  # cte.sqltest
+WITH c AS (SELECT 1 x) SELECT (SELECT t.x) FROM c t  # cte.sqltest
+WITH c AS (SELECT 1 x) SELECT (SELECT c.x) FROM c  # cte.sqltest
+WITH c AS (SELECT 1 x, 2 y) SELECT (SELECT t.x), (SELECT t.y) FROM c t  # cte.sqltest
+WITH a AS (SELECT 1 x), b AS (SELECT 2 y) SELECT (SELECT t1.x), (SELECT t2.y) FROM a t1, b t2  # cte.sqltest
+CREATE TABLE orders(id INT, amount INT)  # cte.sqltest
+INSERT INTO orders VALUES(1,100),(2,200),(3,150)  # cte.sqltest
+WITH high_orders AS (SELECT * FROM orders WHERE amount > 100) SELECT * FROM orders WHERE id IN (SELECT id FROM high_orders) ORDER BY id  # cte.sqltest
+WITH t1 AS (SELECT 1 as x), t2 AS (SELECT 2 as x) SELECT * FROM t1 WHERE x < (SELECT x FROM t2)  # cte.sqltest
+WITH t AS (SELECT 1 as x UNION SELECT 2) SELECT * FROM t JOIN t as t2 ON t.x = t2.x ORDER BY 1  # cte.sqltest
+WITH t AS (SELECT 1 as x) SELECT * FROM t, t as t2  # cte.sqltest
+WITH t AS (SELECT 1 as x) SELECT t.x, (SELECT MAX(x) FROM t) as mx FROM t  # cte.sqltest
+CREATE TABLE items(id INT, cat TEXT)  # cte.sqltest
+INSERT INTO items VALUES(1,'a'),(2,'b'),(3,'a')  # cte.sqltest
+WITH cats AS (SELECT DISTINCT cat FROM items WHERE cat = 'a') SELECT * FROM items WHERE cat IN (SELECT cat FROM cats) ORDER BY id  # cte.sqltest
+WITH t AS (SELECT 1 as x UNION SELECT 2 UNION SELECT 3) SELECT a.x, b.x, c.x FROM t a, t b, t c WHERE a.x = 1 AND b.x = 2 AND c.x = 3  # cte.sqltest
+WITH t AS (SELECT 1 as id, 'root' as name UNION SELECT 2, 'child') SELECT a.name, b.name FROM t a LEFT JOIN t b ON a.id <> b.id ORDER BY 1, 2  # cte.sqltest
+WITH t AS (SELECT 1 as x) SELECT * FROM t WHERE EXISTS (SELECT 1 FROM t WHERE x = 1)  # cte.sqltest
+WITH t AS (SELECT 1 as x UNION SELECT 2) SELECT * FROM t WHERE NOT EXISTS (SELECT 1 FROM t WHERE x = 3) ORDER BY 1  # cte.sqltest
+WITH c(x) AS (SELECT 1) SELECT * FROM c WHERE EXISTS (SELECT 1 WHERE x > 0)  # cte.sqltest
+WITH a(y) AS (SELECT 1), b AS (SELECT y) SELECT * FROM b  # cte.sqltest
+WITH a(y) AS (SELECT 1), b AS (SELECT (SELECT y)) SELECT * FROM b  # cte.sqltest
+WITH c AS (SELECT 5 AS x) SELECT * FROM (SELECT x WHERE EXISTS (SELECT 1 FROM c))  # cte.sqltest
+WITH c AS (SELECT 5 AS x) SELECT * FROM (SELECT (SELECT x FROM c), (SELECT x))  # cte.sqltest
+WITH c AS (SELECT 5 AS x) SELECT * FROM (SELECT c.x WHERE EXISTS (SELECT 1 FROM c))  # cte.sqltest
+WITH c AS (SELECT 5 AS x) SELECT * FROM (SELECT 1) JOIN (SELECT x WHERE EXISTS (SELECT 1 FROM c))  # cte.sqltest
+WITH c AS (SELECT 5 AS x) SELECT * FROM (SELECT x, (SELECT x), (SELECT count(*) FROM c) FROM c)  # cte.sqltest
+WITH cte1(x) AS (VALUES(1)) SELECT * FROM cte1(7)  # cte.sqltest
+CREATE TABLE not_a_function(a)  # cte.sqltest
+SELECT * FROM not_a_function(5)  # cte.sqltest
+CREATE TABLE mc(id INTEGER PRIMARY KEY, x INT)  # cte.sqltest
+INSERT INTO mc VALUES (1, 10), (2, 20)  # cte.sqltest
+SELECT * FROM (SELECT mc.id, (WITH c AS MATERIALIZED (SELECT mc.x AS v) SELECT v FROM c) AS w FROM mc) AS q ORDER BY 1  # cte.sqltest
+CREATE TABLE t0(c0)  # cte.sqltest
+INSERT INTO t0 VALUES (7)  # cte.sqltest
+WITH x AS MATERIALIZED (SELECT (SELECT c0) AS c0 FROM t0) SELECT * FROM (SELECT (SELECT c0 FROM x))  # cte.sqltest
+WITH x AS MATERIALIZED (SELECT t0.c0 IN (SELECT c0) AS c0 FROM t0) SELECT * FROM (SELECT (SELECT c0 FROM x))  # cte.sqltest
+WITH x AS MATERIALIZED (SELECT c0 FROM t0 WHERE EXISTS (SELECT t0.c0)) SELECT * FROM (SELECT (SELECT c0 FROM x))  # cte.sqltest
+WITH x AS (SELECT (SELECT c0) AS c0 FROM t0) SELECT max(1) OVER (), (SELECT count(*) FROM x AS a, x AS b)  # cte.sqltest
+WITH x AS MATERIALIZED (SELECT 0 AS a) SELECT a, (SELECT (SELECT a FROM x WHERE a = t0.c0) FROM t0) FROM x  # cte.sqltest
+WITH x AS (SELECT 0 AS a UNION SELECT 1) SELECT x.a, (SELECT (SELECT y.a FROM x AS y WHERE y.a = t0.c0) FROM t0) FROM x  # cte.sqltest
+WITH x AS MATERIALIZED (SELECT 0) SELECT (SELECT 1 FROM t0 GROUP BY c0 HAVING EXISTS (SELECT * FROM x)) IS NULL FROM x  # cte.sqltest
+WITH x AS MATERIALIZED (SELECT 0) SELECT count(*) FROM x WHERE EXISTS (SELECT 1 FROM t0 GROUP BY c0 HAVING EXISTS (SELECT * FROM x))  # cte.sqltest
+WITH x AS MATERIALIZED (SELECT 0 AS a) SELECT (SELECT (SELECT a FROM x WHERE a = t0.c0) FROM t0) IS NULL, (SELECT a FROM x)  # cte.sqltest
+WITH x AS MATERIALIZED (SELECT 0 AS a), y AS MATERIALIZED (SELECT a FROM x) SELECT a, (SELECT (SELECT a FROM y WHERE a = t0.c0) FROM t0) IS NULL FROM y  # cte.sqltest
+CREATE TABLE t1(c)  # cte.sqltest
+INSERT INTO t1 VALUES (5)  # cte.sqltest
+SELECT (WITH x AS MATERIALIZED (SELECT t1.c AS a) SELECT quote((SELECT (SELECT a FROM x WHERE a = t0.c0) FROM t0)) || a FROM x) FROM t1  # cte.sqltest
+SELECT (WITH x AS MATERIALIZED (SELECT t1.c AS a) SELECT count(*) FROM x WHERE EXISTS (SELECT 1 FROM t0 GROUP BY c0 HAVING EXISTS (SELECT * FROM x))) FROM t1  # cte.sqltest
+CREATE TABLE t1 (x INTEGER PRIMARY KEY)  # delete.sqltest
+DELETE FROM t1 WHERE x = 2  # delete.sqltest
+INSERT INTO t1 VALUES (1)  # delete.sqltest
+INSERT INTO t1 VALUES (2)  # delete.sqltest
+INSERT INTO t1 VALUES (3)  # delete.sqltest
+SELECT * FROM t1 ORDER BY x  # delete.sqltest
+CREATE TABLE t4 (x INTEGER PRIMARY KEY)  # delete.sqltest
+DELETE FROM t4 WHERE x = 1  # delete.sqltest
+DELETE FROM t4 WHERE x = 2  # delete.sqltest
+INSERT INTO t4 VALUES (1)  # delete.sqltest
+INSERT INTO t4 VALUES (2)  # delete.sqltest
+INSERT INTO t4 VALUES (3)  # delete.sqltest
+INSERT INTO t4 VALUES (4)  # delete.sqltest
+INSERT INTO t4 VALUES (5)  # delete.sqltest
+SELECT * FROM t4 ORDER BY x  # delete.sqltest
+-- Delete from both ends DELETE FROM t5 WHERE x = 1  # delete.sqltest
+CREATE TABLE t5 (x INTEGER PRIMARY KEY)  # delete.sqltest
+DELETE FROM t5 WHERE x = 5  # delete.sqltest
+INSERT INTO t5 VALUES (1)  # delete.sqltest
+INSERT INTO t5 VALUES (2)  # delete.sqltest
+INSERT INTO t5 VALUES (3)  # delete.sqltest
+INSERT INTO t5 VALUES (4)  # delete.sqltest
+INSERT INTO t5 VALUES (5)  # delete.sqltest
+SELECT * FROM t5 ORDER BY x  # delete.sqltest
+-- Reuse same value SELECT * FROM t6 ORDER BY x  # delete.sqltest
+CREATE TABLE t6 (x INTEGER PRIMARY KEY)  # delete.sqltest
+DELETE FROM t6 WHERE x = 2  # delete.sqltest
+INSERT INTO t6 VALUES (1)  # delete.sqltest
+INSERT INTO t6 VALUES (2)  # delete.sqltest
+INSERT INTO t6 VALUES (3)  # delete.sqltest
+CREATE INDEX tasc ON t(a)  # delete.sqltest
+CREATE INDEX tdesc ON t(a DESC)  # delete.sqltest
+CREATE TABLE t (a PRIMARY KEY)  # delete.sqltest
+DELETE FROM t  # delete.sqltest
+INSERT INTO t VALUES (randomblob(1000))  # delete.sqltest
+BEGIN  # delete.sqltest
+CREATE INDEX clear_me_positive_score ON clear_me(score) WHERE score > 0  # delete.sqltest
+CREATE TABLE clear_me(id INTEGER PRIMARY KEY, name TEXT, score INTEGER)  # delete.sqltest
+CREATE UNIQUE INDEX clear_me_name ON clear_me(name)  # delete.sqltest
+DELETE FROM clear_me  # delete.sqltest
+INSERT INTO clear_me VALUES(1, 'name-1', 1)  # delete.sqltest
+ROLLBACK  # delete.sqltest
+SELECT changes(), total_changes(), count(*) FROM clear_me  # delete.sqltest
+SELECT id, name, score FROM clear_me INDEXED BY clear_me_name  # delete.sqltest
+SELECT total_changes(), count(*), min(id), max(id) FROM clear_me  # delete.sqltest
+WITH RECURSIVE c(x) AS ( VALUES(1) UNION ALL SELECT x + 1 FROM c WHERE x < 2000 ) INSERT INTO clear_me SELECT x, printf('name-%d', x), x - 1000 FROM c  # delete.sqltest
+CREATE TABLE numbered(id INTEGER PRIMARY KEY AUTOINCREMENT, value TEXT)  # delete.sqltest
+DELETE FROM numbered  # delete.sqltest
+INSERT INTO numbered(value) VALUES('four')  # delete.sqltest
+INSERT INTO numbered(value) VALUES('one'), ('two'), ('three')  # delete.sqltest
+SELECT changes(), total_changes()  # delete.sqltest
+SELECT changes(), total_changes(), count(*) FROM numbered  # delete.sqltest
+SELECT id, value FROM numbered  # delete.sqltest
+CREATE INDEX saved_positive ON saved(score) WHERE score > 0  # delete.sqltest
+CREATE TABLE saved(id INTEGER PRIMARY KEY, value TEXT UNIQUE, score INTEGER)  # delete.sqltest
+DELETE FROM saved  # delete.sqltest
+INSERT INTO saved VALUES(1, 'value-1', 1)  # delete.sqltest
+RELEASE inner  # delete.sqltest
+RELEASE outer  # delete.sqltest
+ROLLBACK TO inner  # delete.sqltest
+SAVEPOINT inner  # delete.sqltest
+SAVEPOINT outer  # delete.sqltest
+SELECT changes(), count(*) FROM saved  # delete.sqltest
+SELECT count(*), min(id), max(id) FROM saved  # delete.sqltest
+SELECT id FROM saved INDEXED BY sqlite_autoindex_saved_1 WHERE value = 'value-777'  # delete.sqltest
+SELECT id, value, score FROM saved INDEXED BY saved_positive WHERE score > 0  # delete.sqltest
+WITH RECURSIVE c(x) AS ( VALUES(1) UNION ALL SELECT x + 1 FROM c WHERE x < 1000 ) INSERT INTO saved SELECT x, printf('value-%d', x), x - 500 FROM c  # delete.sqltest
+CREATE TABLE Parents(id INTEGER PRIMARY KEY)  # delete.sqltest
+CREATE TABLE audit(parent_id INTEGER)  # delete.sqltest
+CREATE TABLE children(parent_id REFERENCES PARENTS(id) ON DELETE CASCADE)  # delete.sqltest
+CREATE TRIGGER audit_parent_delete AFTER DELETE ON parents BEGIN INSERT INTO audit VALUES(old.id)  # delete.sqltest
+DELETE FROM parents  # delete.sqltest
+END  # delete.sqltest
+INSERT INTO children VALUES(1), (2), (3)  # delete.sqltest
+INSERT INTO parents VALUES(1), (2), (3)  # delete.sqltest
+PRAGMA foreign_keys = ON  # delete.sqltest
+SELECT changes(), (SELECT count(*) FROM parents), (SELECT count(*) FROM children), (SELECT count(*) FROM audit), (SELECT sum(parent_id) FROM audit)  # delete.sqltest
+CREATE INDEX temp.temp_items_value ON temp_items(value)  # delete.sqltest
+CREATE TEMP TABLE temp_items(id INTEGER PRIMARY KEY, value TEXT)  # delete.sqltest
+DELETE FROM temp_items  # delete.sqltest
+DELETE FROM temp_items WHERE id = 2  # delete.sqltest
+INSERT INTO temp_items VALUES(1, 'one'), (2, 'two'), (3, 'three')  # delete.sqltest
+INSERT INTO temp_items VALUES(4, 'four')  # delete.sqltest
+SELECT changes(), count(*) FROM temp_items INDEXED BY temp_items_value  # delete.sqltest
+SELECT id, value FROM temp_items INDEXED BY temp_items_value  # delete.sqltest
+SELECT id, value FROM temp_items INDEXED BY temp_items_value ORDER BY value  # delete.sqltest
+CREATE INDEX counted_positive_score ON counted(score) WHERE score > 0  # delete.sqltest
+CREATE TABLE counted(id INTEGER PRIMARY KEY, name TEXT, score INTEGER)  # delete.sqltest
+CREATE UNIQUE INDEX counted_name ON counted(name)  # delete.sqltest
+DELETE FROM counted  # delete.sqltest
+INSERT INTO counted VALUES(7, 'name-7', 7)  # delete.sqltest
+SELECT changes(), count(*) FROM counted  # delete.sqltest
+SELECT id, name FROM counted INDEXED BY counted_positive_score WHERE score > 0  # delete.sqltest
+SELECT id, score FROM counted INDEXED BY counted_name WHERE name = 'name-7'  # delete.sqltest
+WITH RECURSIVE c(x) AS ( VALUES(1) UNION ALL SELECT x + 1 FROM c WHERE x < 2000 ) INSERT INTO counted SELECT x, printf('name-%d', x), x - 1000 FROM c  # delete.sqltest
+COMMIT  # delete.sqltest
+CREATE INDEX churn_tag ON churn(tag)  # delete.sqltest
+CREATE TABLE churn(id INTEGER PRIMARY KEY, payload BLOB, tag TEXT)  # delete.sqltest
+DELETE FROM churn  # delete.sqltest
+DELETE FROM churn WHERE id % 2 = 0  # delete.sqltest
+INSERT INTO churn VALUES(1, zeroblob(400), 'tag-1')  # delete.sqltest
+SELECT changes(), count(*) FROM churn  # delete.sqltest
+SELECT id, tag FROM churn INDEXED BY churn_tag WHERE tag = 'tag-1'  # delete.sqltest
+WITH RECURSIVE c(x) AS ( VALUES(1) UNION ALL SELECT x + 1 FROM c WHERE x < 600 ) INSERT INTO churn SELECT x, zeroblob(400), printf('tag-%d', x % 7) FROM c  # delete.sqltest
+WITH RECURSIVE c(x) AS ( VALUES(601) UNION ALL SELECT x + 1 FROM c WHERE x < 640 ) INSERT INTO churn SELECT x, zeroblob(400), printf('tag-%d', x % 7) FROM c  # delete.sqltest
+CREATE TABLE children(id INTEGER PRIMARY KEY, parent_id REFERENCES parents(id) ON DELETE CASCADE)  # delete.sqltest
+CREATE TABLE parents(id INTEGER PRIMARY KEY)  # delete.sqltest
+INSERT INTO children VALUES(10, 1), (20, 2), (30, 3)  # delete.sqltest
+SELECT changes(), (SELECT count(*) FROM parents), (SELECT count(*) FROM children)  # delete.sqltest
+CREATE TABLE children(id INTEGER PRIMARY KEY, parent_id REFERENCES parents(id))  # delete.sqltest
+DELETE FROM children  # delete.sqltest
+SELECT changes(), (SELECT count(*) FROM children), (SELECT count(*) FROM parents)  # delete.sqltest
+SELECT changes(), count(*) FROM parents  # delete.sqltest
+INSERT INTO children VALUES(10, 1)  # delete.sqltest
+INSERT INTO children VALUES(10, 1), (20, 2)  # delete.sqltest
+INSERT INTO parents VALUES(1), (2)  # delete.sqltest
+SELECT changes()  # delete.sqltest
+CREATE INDEX cleared_value ON cleared(value)  # delete.sqltest
+CREATE TABLE cleared(id INTEGER PRIMARY KEY, value TEXT)  # delete.sqltest
+CREATE TABLE trigger_source(id INTEGER PRIMARY KEY)  # delete.sqltest
+CREATE TRIGGER clear_on_insert AFTER INSERT ON trigger_source BEGIN DELETE FROM cleared  # delete.sqltest
+INSERT INTO cleared VALUES(1, 'a'), (2, 'b'), (3, 'c')  # delete.sqltest
+INSERT INTO cleared VALUES(4, 'd')  # delete.sqltest
+INSERT INTO trigger_source VALUES(1)  # delete.sqltest
+SELECT changes(), total_changes(), (SELECT count(*) FROM cleared)  # delete.sqltest
+SELECT id, value FROM cleared INDEXED BY cleared_value  # delete.sqltest
+CREATE TABLE resourceful_schurz (diplomatic_kaplan BLOB)  # delete.sqltest
+DELETE FROM resourceful_schurz WHERE - x'666169746866756c5f74686f6d6173'  # delete.sqltest
+INSERT INTO resourceful_schurz VALUES (X'696E646570656E64656E745F6A6165636B6C65'), (X'67656E65726F75735F62617262616E65677261'), (X'73757065725F74616E6E656E6261756D'), (X'6D6F76696E675F6E616F756D6F76'), (X'7374756E6E696E675F6B62')  # delete.sqltest
+INSERT INTO resourceful_schurz VALUES (X'70617373696F6E6174655F726F62696E'), (X'666169746866756C5F74686F6D6173'), (X'76696272616E745F6D69726F736C6176'), (X'737061726B6C696E675F67726179')  # delete.sqltest
+SELECT * FROM resourceful_schurz  # delete.sqltest
+create table test(col)  # delete.sqltest
+delete from test where main.test.col = 2  # delete.sqltest
+insert into test(col) values (1)  # delete.sqltest
+insert into test(col) values (2)  # delete.sqltest
+select col from test  # delete.sqltest
+CREATE TABLE eval_input_path (file_input_id INTEGER)  # delete.sqltest
+CREATE TABLE file_input (id INTEGER PRIMARY KEY, name TEXT)  # delete.sqltest
+DELETE FROM file_input WHERE id IN (SELECT file_input_id FROM eval_input_path WHERE file_input_id IS NOT NULL)  # delete.sqltest
+INSERT INTO eval_input_path VALUES (1), (2), (NULL)  # delete.sqltest
+INSERT INTO file_input VALUES (1, 'file1'), (2, 'file2'), (3, 'file3'), (4, 'file4')  # delete.sqltest
+SELECT id, name FROM file_input ORDER BY id  # delete.sqltest
+DELETE FROM file_input WHERE id NOT IN (SELECT file_input_id FROM eval_input_path WHERE file_input_id IS NOT NULL)  # delete.sqltest
+CREATE TABLE t1 (id INTEGER PRIMARY KEY, val TEXT)  # delete.sqltest
+CREATE TABLE t2 (ref_id INTEGER)  # delete.sqltest
+DELETE FROM t1 WHERE id IN (SELECT ref_id FROM t2)  # delete.sqltest
+INSERT INTO t1 VALUES (1, 'a'), (2, 'b'), (3, 'c')  # delete.sqltest
+SELECT id, val FROM t1 ORDER BY id  # delete.sqltest
+DELETE FROM t1 WHERE id NOT IN (SELECT ref_id FROM t2)  # delete.sqltest
+CREATE TABLE discontinued (product_id INTEGER)  # delete.sqltest
+CREATE TABLE products (id INTEGER PRIMARY KEY, name TEXT, price REAL)  # delete.sqltest
+DELETE FROM products WHERE id IN (SELECT product_id FROM discontinued)  # delete.sqltest
+INSERT INTO discontinued VALUES (2)  # delete.sqltest
+INSERT INTO products VALUES (1, 'Widget', 10.99), (2, 'Gadget', 25.50), (3, 'Doodad', 5.00)  # delete.sqltest
+SELECT id, name FROM products ORDER BY id  # delete.sqltest
+CREATE TABLE order_items (order_id INTEGER, product TEXT)  # delete.sqltest
+CREATE TABLE orders (id INTEGER PRIMARY KEY, customer_id INTEGER, status TEXT)  # delete.sqltest
+DELETE FROM orders WHERE EXISTS (SELECT 1 FROM order_items WHERE order_items.order_id = orders.id)  # delete.sqltest
+INSERT INTO order_items VALUES (1, 'widget'), (3, 'gadget')  # delete.sqltest
+INSERT INTO orders VALUES (1, 100, 'pending'), (2, 101, 'pending'), (3, 102, 'pending')  # delete.sqltest
+SELECT id, status FROM orders ORDER BY id  # delete.sqltest
+DELETE FROM orders WHERE NOT EXISTS (SELECT 1 FROM order_items WHERE order_items.order_id = orders.id)  # delete.sqltest
+CREATE TABLE departments (id INTEGER PRIMARY KEY, name TEXT)  # delete.sqltest
+CREATE TABLE employees (id INTEGER PRIMARY KEY, name TEXT, department_id INTEGER)  # delete.sqltest
+DELETE FROM employees WHERE department_id = (SELECT id FROM departments WHERE name = 'Sales')  # delete.sqltest
+INSERT INTO departments VALUES (1, 'Sales'), (2, 'Engineering')  # delete.sqltest
+INSERT INTO employees VALUES (1, 'Alice', 1), (2, 'Bob', 2), (3, 'Charlie', 1)  # delete.sqltest
+SELECT id, name FROM employees ORDER BY id  # delete.sqltest
+CREATE TABLE t1 (id INTEGER PRIMARY KEY, val INTEGER)  # delete.sqltest
+CREATE TABLE t2 (max_val INTEGER)  # delete.sqltest
+DELETE FROM t1 WHERE val > (SELECT max_val FROM t2)  # delete.sqltest
+INSERT INTO t1 VALUES (1, 10), (2, 20), (3, 30), (4, 40)  # delete.sqltest
+INSERT INTO t2 VALUES (25)  # delete.sqltest
+CREATE TABLE t2 (min_val INTEGER)  # delete.sqltest
+DELETE FROM t1 WHERE val < (SELECT min_val FROM t2)  # delete.sqltest
+CREATE TABLE items (id INTEGER PRIMARY KEY, score INTEGER)  # delete.sqltest
+DELETE FROM items WHERE score < (SELECT AVG(score) FROM items)  # delete.sqltest
+INSERT INTO items VALUES (1, 10), (2, 20), (3, 30), (4, 40), (5, 50)  # delete.sqltest
+SELECT id, score FROM items ORDER BY id  # delete.sqltest
+DELETE FROM t1 WHERE EXISTS (SELECT 1 FROM t2 WHERE t2.ref_id = t1.id)  # delete.sqltest
+CREATE TABLE t(id INTEGER PRIMARY KEY, c INTEGER UNIQUE)  # delete.sqltest
+DELETE FROM t WHERE c < 1000  # delete.sqltest
+INSERT INTO t VALUES (1, 400), (2, 500), (3, 600)  # delete.sqltest
+INSERT INTO t VALUES (4, 100), (5, 200)  # delete.sqltest
+PRAGMA journal_mode='MVCC'  # delete.sqltest
+PRAGMA wal_checkpoint(TRUNCATE)  # delete.sqltest
+CREATE TABLE distinct_test (x)  # distinct.sqltest
+INSERT INTO distinct_test VALUES (1), (1), (NULL), (NULL), (2)  # distinct.sqltest
+SELECT CASE WHEN x IS NULL then 'NULL' ELSE x END FROM (SELECT DISTINCT x FROM distinct_test ORDER BY x IS NULL, x)  # distinct.sqltest
+SELECT count(DISTINCT x) FROM distinct_test  # distinct.sqltest
+CREATE TABLE distinct_pairs (a, b)  # distinct.sqltest
+INSERT INTO distinct_pairs VALUES (1, 1), (1, 1), (1, 2), (2, NULL), (2, NULL)  # distinct.sqltest
+SELECT a, CASE WHEN b IS NULL THEN 'NULL' ELSE b END FROM (SELECT DISTINCT a, b FROM distinct_pairs) ORDER BY a, b IS NULL, b  # distinct.sqltest
+CREATE TABLE distinct_order (a)  # distinct.sqltest
+INSERT INTO distinct_order VALUES (3), (2), (2), (1)  # distinct.sqltest
+SELECT DISTINCT a FROM distinct_order ORDER BY a DESC  # distinct.sqltest
+CREATE TABLE distinct_collate (x TEXT)  # distinct.sqltest
+INSERT INTO distinct_collate VALUES ('a'), ('A'), ('b')  # distinct.sqltest
+SELECT count(DISTINCT x COLLATE NOCASE) FROM distinct_collate  # distinct.sqltest
+CREATE TABLE distinct_group (a, b)  # distinct.sqltest
+INSERT INTO distinct_group VALUES (1, 10), (1, 10), (1, 20), (2, NULL), (2, NULL)  # distinct.sqltest
+SELECT a, count(DISTINCT b) FROM distinct_group GROUP BY a ORDER BY a  # distinct.sqltest
+CREATE TABLE distinct_expr (x)  # distinct.sqltest
+INSERT INTO distinct_expr VALUES (1), (2), (3), (4)  # distinct.sqltest
+SELECT DISTINCT (x % 2) FROM distinct_expr ORDER BY 1  # distinct.sqltest
+CREATE TABLE distinct_text (x TEXT)  # distinct.sqltest
+INSERT INTO distinct_text VALUES ('a'), ('A'), ('b'), ('B'), ('b')  # distinct.sqltest
+SELECT DISTINCT x COLLATE NOCASE FROM distinct_text ORDER BY x COLLATE NOCASE  # distinct.sqltest
+CREATE TABLE distinct_text_bin (x TEXT)  # distinct.sqltest
+INSERT INTO distinct_text_bin VALUES ('a'), ('A'), ('a')  # distinct.sqltest
+SELECT DISTINCT x FROM distinct_text_bin ORDER BY x  # distinct.sqltest
+CREATE TABLE distinct_order_by (a, b)  # distinct.sqltest
+INSERT INTO distinct_order_by VALUES (1, 3), (1, 2), (2, 1), (2, 1)  # distinct.sqltest
+SELECT DISTINCT a FROM distinct_order_by ORDER BY b DESC, a  # distinct.sqltest
+CREATE TABLE distinct_limit (x)  # distinct.sqltest
+INSERT INTO distinct_limit VALUES (1), (1), (2), (3), (3), (4)  # distinct.sqltest
+SELECT DISTINCT x FROM distinct_limit ORDER BY x LIMIT 2 OFFSET 1  # distinct.sqltest
+CREATE TABLE distinct_offset_order (a INTEGER PRIMARY KEY, b TEXT)  # distinct.sqltest
+INSERT INTO distinct_offset_order VALUES (1, 'x'), (2, 'y'), (3, 'z'), (4, 'w')  # distinct.sqltest
+SELECT DISTINCT 0 FROM distinct_offset_order ORDER BY a LIMIT 100 OFFSET 2  # distinct.sqltest
+CREATE TABLE distinct_where (x)  # distinct.sqltest
+INSERT INTO distinct_where VALUES (NULL), (1), (2), (2), (3)  # distinct.sqltest
+SELECT DISTINCT x FROM distinct_where WHERE x >= 2 ORDER BY x  # distinct.sqltest
+CREATE TABLE distinct_having (a, b)  # distinct.sqltest
+INSERT INTO distinct_having VALUES (1, 1), (1, 2), (1, 2), (2, 2), (2, 2)  # distinct.sqltest
+SELECT a, count(DISTINCT b) FROM distinct_having GROUP BY a HAVING count(DISTINCT b) > 1 ORDER BY a  # distinct.sqltest
+CREATE TABLE distinct_multi_null (a, b)  # distinct.sqltest
+INSERT INTO distinct_multi_null VALUES (1, NULL), (1, NULL), (1, 2), (NULL, 2), (NULL, 2)  # distinct.sqltest
+SELECT CASE WHEN a IS NULL THEN 'NULL' ELSE a END, CASE WHEN b IS NULL THEN 'NULL' ELSE b END FROM (SELECT DISTINCT a, b FROM distinct_multi_null) ORDER BY a IS NULL, a, b IS NULL, b  # distinct.sqltest
+CREATE TABLE distinct_empty (x)  # distinct.sqltest
+SELECT DISTINCT x FROM distinct_empty  # distinct.sqltest
+CREATE TABLE distinct_order_expr (x)  # distinct.sqltest
+INSERT INTO distinct_order_expr VALUES (1), (2), (2), (3), (4)  # distinct.sqltest
+SELECT DISTINCT x FROM distinct_order_expr ORDER BY (x % 2), x DESC  # distinct.sqltest
+CREATE TABLE distinct_subq (x)  # distinct.sqltest
+INSERT INTO distinct_subq VALUES (1), (1), (2), (3), (3)  # distinct.sqltest
+SELECT DISTINCT x FROM (SELECT x FROM distinct_subq) ORDER BY x  # distinct.sqltest
+CREATE TABLE distinct_count (x)  # distinct.sqltest
+INSERT INTO distinct_count VALUES (1), (1), (2), (2), (3)  # distinct.sqltest
+SELECT count(DISTINCT x) FROM distinct_count  # distinct.sqltest
+CREATE TABLE distinct_exists (a REAL UNIQUE, b INTEGER)  # distinct.sqltest
+INSERT INTO distinct_exists VALUES (1.1, 10), (2.2, 20), (3.3, 30)  # distinct.sqltest
+SELECT COUNT(*) FROM ( SELECT DISTINCT a FROM distinct_exists ORDER BY a LIMIT 99 OFFSET 1 )  # distinct.sqltest
+SELECT EXISTS( SELECT DISTINCT a FROM distinct_exists ORDER BY a LIMIT 99 OFFSET 1 )  # distinct.sqltest
+SELECT count(*), sum(value) FROM (SELECT DISTINCT value FROM generate_series(1, 20000))  # distinct.sqltest
+CREATE TABLE distinct_spill (s TEXT COLLATE NOCASE)  # distinct.sqltest
+INSERT INTO distinct_spill SELECT CASE WHEN value % 2 THEN 'Key' ELSE 'KEY' END || (value % 1500) FROM generate_series(1, 3000)  # distinct.sqltest
+SELECT count(*) FROM (SELECT DISTINCT s FROM distinct_spill)  # distinct.sqltest
+SELECT count(DISTINCT s) FROM distinct_spill  # distinct.sqltest
+SELECT count(*), sum(v) FROM (SELECT DISTINCT value % 5000 AS v FROM generate_series(1, 20000))  # distinct.sqltest
+CREATE TABLE t (a NOT NULL, b NOT NULL, c, UNIQUE (a, b))  # distinct.sqltest
+INSERT INTO t VALUES (1, 1, 0), (1, 2, 0), (2, 1, 0)  # distinct.sqltest
+SELECT DISTINCT a, c FROM t ORDER BY a  # distinct.sqltest
+CREATE TABLE t (k TEXT PRIMARY KEY, a)  # distinct.sqltest
+INSERT INTO t VALUES (NULL, 1), (NULL, 1)  # distinct.sqltest
+SELECT count(*) FROM (SELECT DISTINCT k, a FROM t)  # distinct.sqltest
+CREATE TABLE t (x TEXT COLLATE NOCASE NOT NULL, a)  # distinct.sqltest
+CREATE UNIQUE INDEX t_x ON t (x COLLATE BINARY)  # distinct.sqltest
+INSERT INTO t VALUES ('a', 1), ('A', 1)  # distinct.sqltest
+SELECT count(*) FROM (SELECT DISTINCT x, a FROM t)  # distinct.sqltest
+CREATE INDEX t_u ON t (u)  # distinct.sqltest
+CREATE TABLE t (u NOT NULL, a)  # distinct.sqltest
+INSERT INTO t VALUES ('p', 1), ('p', 1)  # distinct.sqltest
+SELECT count(*) FROM (SELECT DISTINCT u, a FROM t)  # distinct.sqltest
+CREATE UNIQUE INDEX t_u ON t (u) WHERE a > 5  # distinct.sqltest
+CREATE TABLE t (u NOT NULL, v NOT NULL, a)  # distinct.sqltest
+CREATE UNIQUE INDEX t_uv ON t (u, lower(v))  # distinct.sqltest
+INSERT INTO t VALUES ('p', 'x', 1), ('p', 'y', 1)  # distinct.sqltest
+CREATE TABLE t1 (id INTEGER PRIMARY KEY, a)  # distinct.sqltest
+CREATE TABLE t2 (b)  # distinct.sqltest
+INSERT INTO t1 VALUES (1, 'x')  # distinct.sqltest
+INSERT INTO t2 VALUES (5), (5)  # distinct.sqltest
+SELECT DISTINCT t1.id, t1.a FROM t1, t2  # distinct.sqltest
+CREATE TABLE o (id INTEGER PRIMARY KEY)  # distinct.sqltest
+CREATE TABLE t (a)  # distinct.sqltest
+INSERT INTO o VALUES (1)  # distinct.sqltest
+INSERT INTO t VALUES (5), (5)  # distinct.sqltest
+SELECT (SELECT count(*) FROM (SELECT DISTINCT o.id, t.a FROM t)) FROM o  # distinct.sqltest
+SELECT (SELECT count(*) FROM (SELECT DISTINCT o.rowid, t.a FROM t)) FROM o  # distinct.sqltest
+CREATE TABLE t (id INTEGER PRIMARY KEY, a)  # distinct.sqltest
+INSERT INTO t VALUES (1, 5), (2, 5)  # distinct.sqltest
+SELECT n FROM (SELECT DISTINCT id, count(DISTINCT a) AS n FROM t)  # distinct.sqltest
+CREATE INDEX t_a ON t (a)  # distinct.sqltest
+CREATE TABLE t (a, p1, p2, p3)  # distinct.sqltest
+INSERT INTO t (a) VALUES (NULL), (NULL), (1), (1)  # distinct.sqltest
+SELECT count(*) FROM (SELECT DISTINCT a FROM t)  # distinct.sqltest
+CREATE INDEX t_ab ON t (a, b)  # distinct.sqltest
+CREATE TABLE t (a, b, p1, p2, p3)  # distinct.sqltest
+INSERT INTO t (a, b) VALUES (1, NULL), (1, NULL), (1, 2), (1, 2), (2, NULL), (2, NULL)  # distinct.sqltest
+SELECT count(*) FROM (SELECT DISTINCT a, b FROM t)  # distinct.sqltest
+INSERT INTO t (a) VALUES (NULL), (NULL)  # distinct.sqltest
+SELECT count(DISTINCT a) FROM t  # distinct.sqltest
+INSERT INTO t (a) VALUES (1), (3), (1), (2), (3)  # distinct.sqltest
+SELECT DISTINCT a FROM t ORDER BY a DESC  # distinct.sqltest
+INSERT INTO t (a, b) VALUES (1, 5), (1, 5), (1, 6), (2, 5)  # distinct.sqltest
+SELECT DISTINCT b FROM t WHERE a = 1 ORDER BY b  # distinct.sqltest
+INSERT INTO t (a, b) VALUES (1, 5), (1, 6), (2, 5)  # distinct.sqltest
+SELECT count(*) FROM (SELECT DISTINCT b FROM t)  # distinct.sqltest
+SELECT count(DISTINCT b) FROM t  # distinct.sqltest
+CREATE INDEX t_c ON t (c COLLATE BINARY)  # distinct.sqltest
+CREATE TABLE t (c TEXT COLLATE NOCASE, p1, p2, p3)  # distinct.sqltest
+INSERT INTO t (c) VALUES ('a'), ('B'), ('A')  # distinct.sqltest
+SELECT count(*) FROM (SELECT DISTINCT c FROM t)  # distinct.sqltest
+SELECT count(DISTINCT c) FROM t  # distinct.sqltest
+INSERT INTO t (a, b) VALUES (1, 5), (1, 7), (2, 6)  # distinct.sqltest
+SELECT DISTINCT a FROM t ORDER BY b  # distinct.sqltest
+CREATE TABLE t (id INTEGER PRIMARY KEY, a, b)  # distinct.sqltest
+CREATE TABLE u (id INTEGER PRIMARY KEY, x)  # distinct.sqltest
+INSERT INTO t VALUES (1, 1, 10), (2, 1, 10), (3, 2, 20)  # distinct.sqltest
+INSERT INTO u VALUES (10, 0), (20, 0)  # distinct.sqltest
+SELECT DISTINCT t.a FROM t LEFT JOIN u ON u.id = t.b ORDER BY t.a  # distinct.sqltest
+CREATE INDEX u_xy ON u (x, y)  # distinct.sqltest
+CREATE TABLE t (id INTEGER PRIMARY KEY, d)  # distinct.sqltest
+CREATE TABLE u (id INTEGER PRIMARY KEY, x, y)  # distinct.sqltest
+INSERT INTO t VALUES (1, 1), (2, 2), (3, 3)  # distinct.sqltest
+INSERT INTO u VALUES (1, 1, 7), (2, 2, 5), (3, 3, 7)  # distinct.sqltest
+SELECT count(*) FROM (SELECT DISTINCT u.y FROM t JOIN u ON u.x = t.d)  # distinct.sqltest
+CREATE INDEX t_abc ON t (a, b, c)  # distinct.sqltest
+CREATE TABLE t (a, b, c, p1, p2, p3)  # distinct.sqltest
+INSERT INTO t (a, b, c) VALUES (1, 1, 'x'), (1, 2, 'y'), (1, 3, 'x')  # distinct.sqltest
+SELECT count(*) FROM (SELECT DISTINCT a, c FROM t)  # distinct.sqltest
+CREATE TABLE o (id INTEGER PRIMARY KEY, v)  # distinct.sqltest
+INSERT INTO o VALUES (1, 3), (2, 3)  # distinct.sqltest
+SELECT id, (SELECT count(*) FROM (SELECT DISTINCT a FROM t WHERE a >= o.v)) FROM o  # distinct.sqltest
+SELECT id, (SELECT count(DISTINCT a) FROM t WHERE a >= o.v) FROM o  # distinct.sqltest
+CREATE INDEX t_c ON t (c)  # distinct.sqltest
+SELECT count(DISTINCT a), count(DISTINCT b) FROM t  # distinct.sqltest
+CREATE INDEX t_ba ON t (b, a)  # distinct.sqltest
+INSERT INTO t (a, b) VALUES (1, 5), (2, 6), (3, 5)  # distinct.sqltest
+SELECT count(*) FROM (SELECT DISTINCT b FROM t GROUP BY a)  # distinct.sqltest
+select u.first_name, sum(u.age) from users u group by u.first_name limit 10  # groupby_default.sqltest
+select u.first_name from users u group by u.first_name limit 10  # groupby_default.sqltest
+select u.first_name, p.name, sum(u.age) from users u join products p on u.id = p.id group by u.first_name, p.name limit 10  # groupby_default.sqltest
+select u.first_name, p.name, sum(u.age) from users u join products p on u.id = p.id group by u.first_name, p.name order by p.name limit 10  # groupby_default.sqltest
+select u.first_name, p.name, sum(u.age) from users u join products p on u.id = p.id group by u.first_name, p.name order by sum(u.age) limit 10  # groupby_default.sqltest
+select u.first_name, sum(u.age), count(u.age) from users u group by u.first_name order by sum(u.age) limit 10  # groupby_default.sqltest
+select u.first_name, sum(u.age), group_concat(u.age) from users u group by u.first_name order by u.first_name limit 10  # groupby_default.sqltest
+select u.first_name, group_concat(u.last_name) from users u group by u.first_name order by -1 * length(group_concat(u.last_name)) limit 1  # groupby_default.sqltest
+select u.first_name, sum(u.age) from users u group by u.first_name order by -1 * sum(u.age) limit 10  # groupby_default.sqltest
+select u.first_name, sum(u.age) + count(1) from users u group by u.first_name limit 5  # groupby_default.sqltest
+select length(phone_number), count(1) from users group by length(phone_number) order by count(1)  # groupby_default.sqltest
+select upper(substr(phone_number, 1,3)), count(1) from users group by upper(substr(phone_number, 1,3)) order by -1 * count(1) limit 5  # groupby_default.sqltest
+select u.first_name, count(*) from users u group by u.first_name limit 1  # groupby_default.sqltest
+select u.first_name, count(*) % 3 from users u group by u.first_name order by u.first_name limit 3  # groupby_default.sqltest
+select u.first_name, count() % 3 from users u group by u.first_name order by u.first_name limit 3  # groupby_default.sqltest
+select u.first_name, round(avg(u.age)) from users u group by u.first_name having avg(u.age) > 97 order by avg(u.age) desc limit 5  # groupby_default.sqltest
+select u.first_name, sum(u.age) from users u group by u.first_name having sum(u.age) + 400 = 1016  # groupby_default.sqltest
+select u.first_name, concat(count(1), ' people with this name') from users u group by u.first_name having count(1) >= 10 order by count(1) asc limit 5  # groupby_default.sqltest
+select u.first_name, count(*), round(avg(u.age)) as avg_age from users u group by u.first_name having count(*) >= 9 and avg(u.age) > 50 order by count(*) desc, avg(u.age) desc, first_name limit 5  # groupby_default.sqltest
+select first_name as fn, count(1) as fn_count from users where fn in ('Jaida', 'America', 'Trystan') group by fn having fn_count >= 10 order by fn_count  # groupby_default.sqltest
+select u.first_name, count(1) from users u group by 1 limit 1  # groupby_default.sqltest
+select id, last_name, count(1) from users GROUP BY 1,2 order by id, last_name desc limit 3  # groupby_default.sqltest
+select age, count(1) from users group by age limit 3  # groupby_default.sqltest
+select group_concat(state, ',') from users group by age limit 2  # groupby_default.sqltest
+select first_name, sum(distinct age), count(distinct age), avg(distinct age) from users group by 1 limit 3  # groupby_default.sqltest
+select case when price > 70 then group_concat(name, ',') else '<undisclosed>' end names from products group by price order by price  # groupby_default.sqltest
+select case when rowid >= 5 then group_concat(name, ',') else '<undisclosed>' end names from products group by rowid order by rowid  # groupby_default.sqltest
+select group_concat(name, ',') from products group by price having (group_concat(name, ',') || price) like 'ca%'  # groupby_default.sqltest
+select group_concat(name, ',') from products group by price order by (group_concat(name, ',') || price)  # groupby_default.sqltest
+SELECT group_concat(name, ','), group_concat(name, ';'), group_concat(name, '.') FROM products GROUP BY id  # groupby_default.sqltest
+SELECT u.first_name, COUNT(*) AS c FROM users u JOIN products p ON p.id = u.id GROUP BY u.first_name ORDER BY c DESC  # groupby_default.sqltest
+create table temp (t1 integer, primary key (t1))  # insert.sqltest
+insert into temp values (1)  # insert.sqltest
+select * from temp  # insert.sqltest
+insert into temp values (1),(2.0),('3'),('4.0')  # insert.sqltest
+CREATE TABLE test1 (id INTEGER, name TEXT, price REAL) STRICT  # insert.sqltest
+INSERT INTO test1 VALUES(1, 'item1', 10.5)  # insert.sqltest
+SELECT * FROM test1  # insert.sqltest
+CREATE TABLE t(a INTEGER PRIMARY KEY, b INTEGER)  # insert.sqltest
+INSERT INTO t(b) SELECT sum(b) FROM t  # insert.sqltest
+INSERT INTO t(b) VALUES(1),(2)  # insert.sqltest
+SELECT a, b FROM t ORDER BY a  # insert.sqltest
+CREATE TABLE test1 (id integer, name text, price real) STRICT  # insert.sqltest
+CREATE TABLE test2 (id INTEGER, name) STRICT  # insert.sqltest
+CREATE TABLE test2 (id INTEGER, value DATETIME) STRICT  # insert.sqltest
+CREATE TABLE test3 (id INTEGER, name TEXT, price REAL) STRICT  # insert.sqltest
+INSERT INTO test3 VALUES(1, 'item1', 'not-a-number')  # insert.sqltest
+CREATE TABLE test4 (id INTEGER, name TEXT, price REAL) STRICT  # insert.sqltest
+INSERT INTO test4 VALUES(1, 'item1', '10.5')  # insert.sqltest
+SELECT typeof(price), price FROM test4  # insert.sqltest
+CREATE TABLE test5 (id INTEGER, data ANY) STRICT  # insert.sqltest
+INSERT INTO test5 VALUES(1, 100)  # insert.sqltest
+INSERT INTO test5 VALUES(2, 'text')  # insert.sqltest
+INSERT INTO test5 VALUES(3, 3.14)  # insert.sqltest
+SELECT id, typeof(data) FROM test5 ORDER BY id  # insert.sqltest
+CREATE TABLE test6 (id INTEGER, code ANY) STRICT  # insert.sqltest
+INSERT INTO test6 VALUES(1, '000123')  # insert.sqltest
+SELECT typeof(code), code FROM test6  # insert.sqltest
+CREATE TABLE test8 (id INT PRIMARY KEY, name TEXT) STRICT INSERT INTO test8 VALUES(NULL, 'test')  # insert.sqltest
+CREATE TABLE test9 (id INTEGER PRIMARY KEY, name TEXT) STRICT  # insert.sqltest
+INSERT INTO test9 VALUES(NULL, 'test')  # insert.sqltest
+SELECT id, name FROM test9  # insert.sqltest
+CREATE TABLE test11 ( id INTEGER PRIMARY KEY, name TEXT, price REAL, quantity INT, tags ANY ) STRICT  # insert.sqltest
+INSERT INTO test11 VALUES(1, 'item1', 10.5, 5, 'tag1')  # insert.sqltest
+INSERT INTO test11 VALUES(2, 'item2', 20.75, 10, 42)  # insert.sqltest
+SELECT id, name, price, quantity, typeof(tags) FROM test11 ORDER BY id  # insert.sqltest
+UPDATE test1 SET price = 15.75 WHERE id = 1  # insert.sqltest
+CREATE TABLE test2 (id INTEGER, name TEXT, price REAL) STRICT  # insert.sqltest
+INSERT INTO test2 VALUES(1, 'item1', 10.5)  # insert.sqltest
+UPDATE test2 SET price = 'not-a-number' WHERE id = 1  # insert.sqltest
+INSERT INTO test3 VALUES(1, 'item1', 10.5)  # insert.sqltest
+SELECT id, typeof(price), price FROM test3  # insert.sqltest
+UPDATE test3 SET price = '15.75' WHERE id = 1  # insert.sqltest
+CREATE TABLE test4 (id INTEGER, data ANY) STRICT  # insert.sqltest
+INSERT INTO test4 VALUES(1, 100)  # insert.sqltest
+INSERT INTO test4 VALUES(2, 'original')  # insert.sqltest
+SELECT id, typeof(data), data FROM test4 ORDER BY id  # insert.sqltest
+UPDATE test4 SET data = 'text' WHERE id = 1  # insert.sqltest
+UPDATE test4 SET data = 3.14 WHERE id = 2  # insert.sqltest
+CREATE TABLE test5 (id INTEGER, code ANY) STRICT  # insert.sqltest
+INSERT INTO test5 VALUES(1, 'text')  # insert.sqltest
+SELECT typeof(code), code FROM test5  # insert.sqltest
+UPDATE test5 SET code = '000123' WHERE id = 1  # insert.sqltest
+CREATE TABLE test7 (id INTEGER, name TEXT NOT NULL) STRICT  # insert.sqltest
+INSERT INTO test7 VALUES(1, 'name')  # insert.sqltest
+UPDATE test7 SET name = NULL WHERE id = 1  # insert.sqltest
+CREATE TABLE test8 (id INTEGER PRIMARY KEY, name TEXT) STRICT  # insert.sqltest
+INSERT INTO test8 VALUES(1, 'name1')  # insert.sqltest
+INSERT INTO test8 VALUES(2, 'name2')  # insert.sqltest
+UPDATE test8 SET id = 2 WHERE id = 1  # insert.sqltest
+CREATE TABLE test9 (id INTEGER, name TEXT, price REAL, quantity INT) STRICT  # insert.sqltest
+INSERT INTO test9 VALUES(1, 'item1', 10.5, 5)  # insert.sqltest
+SELECT * FROM test9  # insert.sqltest
+UPDATE test9 SET name = 'updated', price = 20.75, quantity = 10 WHERE id = 1  # insert.sqltest
+CREATE TABLE test10 (id INTEGER, category TEXT, price REAL) STRICT  # insert.sqltest
+INSERT INTO test10 VALUES(1, 'A', 10)  # insert.sqltest
+INSERT INTO test10 VALUES(2, 'A', 20)  # insert.sqltest
+INSERT INTO test10 VALUES(3, 'B', 30)  # insert.sqltest
+SELECT id, price FROM test10 ORDER BY id  # insert.sqltest
+UPDATE test10 SET price = price * 2 WHERE category = 'A'  # insert.sqltest
+CREATE TABLE test11 (id INTEGER, name TEXT, price REAL, discount REAL) STRICT  # insert.sqltest
+INSERT INTO test11 VALUES(1, 'item1', 100, 0.1)  # insert.sqltest
+SELECT id, price FROM test11  # insert.sqltest
+UPDATE test11 SET price = price - (price * discount)  # insert.sqltest
+CREATE TABLE t(a INTEGER) STRICT  # insert.sqltest
+INSERT INTO t VALUES('42.0')  # insert.sqltest
+SELECT a, typeof(a) FROM t  # insert.sqltest
+INSERT INTO t VALUES('0.0')  # insert.sqltest
+INSERT INTO t VALUES('-5.0')  # insert.sqltest
+INSERT INTO t VALUES('1e2')  # insert.sqltest
+INSERT INTO t VALUES('1.5')  # insert.sqltest
+CREATE TABLE t(a REAL) STRICT  # insert.sqltest
+INSERT INTO t VALUES('42')  # insert.sqltest
+INSERT INTO t VALUES('-7')  # insert.sqltest
+INSERT INTO t VALUES('0')  # insert.sqltest
+INSERT INTO t VALUES('3.14')  # insert.sqltest
+INSERT INTO t VALUES('hello')  # insert.sqltest
+CREATE TABLE t (x, y)  # insert.sqltest
+INSERT INTO t VALUES(1, 'A')  # insert.sqltest
+SELECT x, y FROM t  # insert.sqltest
+UPDATE t SET y = 'B', y = 'C', y = 'D' WHERE x = 1  # insert.sqltest
+CREATE TABLE test (id INTEGER PRIMARY KEY AUTOINCREMENT, col_a TEXT, col_b TEXT, col_c TEXT, col_d TEXT)  # insert.sqltest
+INSERT INTO test (col_b, col_d, col_a, col_c) VALUES ('1', '2', '3', '4')  # insert.sqltest
+SELECT * FROM test  # insert.sqltest
+CREATE TABLE test (id INTEGER PRIMARY KEY AUTOINCREMENT, col_a TEXT DEFAULT 'Empty', col_b TEXT, col_c TEXT, col_d TEXT)  # insert.sqltest
+INSERT INTO test (col_b, col_d, col_c) VALUES ('1', '2', '4')  # insert.sqltest
+CREATE TABLE test (id INTEGER PRIMARY KEY AUTOINCREMENT, col)  # insert.sqltest
+INSERT INTO test (col) VALUES (1),(1)  # insert.sqltest
+CREATE TABLE t2 (x INTEGER, y INTEGER UNIQUE)  # insert.sqltest
+INSERT INTO t2 (y) VALUES (1)  # insert.sqltest
+INSERT INTO t2 (y) VALUES (6)  # insert.sqltest
+SELECT * FROM t2  # insert.sqltest
+CREATE TABLE t2 (x INTEGER PRIMARY KEY, y INTEGER UNIQUE)  # insert.sqltest
+CREATE TABLE t2 (y INTEGER NOT NULL)  # insert.sqltest
+CREATE TABLE t2 (y INT PRIMARY KEY NOT NULL)  # insert.sqltest
+INSERT INTO t2 (y) VALUES (NULL)  # insert.sqltest
+CREATE TABLE d (y INT)  # insert.sqltest
+INSERT INTO d (y) VALUES (1)  # insert.sqltest
+INSERT INTO d (y) VALUES (NULL)  # insert.sqltest
+INSERT INTO t2 (y) SELECT y FROM d  # insert.sqltest
+INSERT INTO t2 (y) VALUES (1), (NULL)  # insert.sqltest
+CREATE TABLE t2 (b, c)  # insert.sqltest
+INSERT INTO t SELECT b FROM t2  # insert.sqltest
+INSERT INTO t SELECT c FROM t2  # insert.sqltest
+INSERT INTO t2 values (1, 2), (10, 20)  # insert.sqltest
+INSERT INTO t SELECT b FROM t2 WHERE b < 10  # insert.sqltest
+INSERT INTO t SELECT c FROM t2 WHERE c > 2  # insert.sqltest
+CREATE TABLE t1 (x INTEGER)  # insert.sqltest
+CREATE TABLE t2 (x INTEGER)  # insert.sqltest
+CREATE TABLE t3 (x INTEGER)  # insert.sqltest
+INSERT INTO t1 SELECT x FROM t2 UNION ALL SELECT x FROM t3  # insert.sqltest
+INSERT INTO t1 VALUES(1),(2),(3)  # insert.sqltest
+INSERT INTO t2 VALUES(4),(5),(6)  # insert.sqltest
+INSERT INTO t3 VALUES(7),(8),(9)  # insert.sqltest
+SELECT * FROM t1  # insert.sqltest
+INSERT INTO t1 SELECT x FROM t2 WHERE x != 4 UNION ALL SELECT x FROM t3 WHERE x == 8  # insert.sqltest
+INSERT INTO t(a, b) SELECT * FROM (VALUES(3, 3)) UNION ALL VALUES(4, 4)  # insert.sqltest
+SELECT a, b FROM t ORDER BY rowid  # insert.sqltest
+CREATE TABLE test (a INTEGER NOT NULL, b INTEGER NOT NULL)  # insert.sqltest
+INSERT INTO test(a, b) VALUES(3, 3) UNION ALL VALUES(4, 4)  # insert.sqltest
+SELECT a, b FROM test ORDER BY rowid  # insert.sqltest
+CREATE TABLE t (a INTEGER PRIMARY KEY, b)  # insert.sqltest
+INSERT INTO t(b) SELECT b FROM t  # insert.sqltest
+INSERT INTO t(b) VALUES (1),(2),(3)  # insert.sqltest
+CREATE TABLE t (a INTEGER PRIMARY KEY, b, c)  # insert.sqltest
+INSERT INTO t(b, c) SELECT b,c FROM t  # insert.sqltest
+INSERT INTO t(b, c) VALUES (1, 100),(2, 200),(3, 300)  # insert.sqltest
+CREATE TABLE t (a, b)  # insert.sqltest
+INSERT INTO t SELECT * FROM t UNION SELECT * FROM t2  # insert.sqltest
+INSERT INTO t2 VALUES (1, 100), (2, 200)  # insert.sqltest
+INSERT INTO t SELECT * FROM t UNION values(1, 100), (2, 200)  # insert.sqltest
+CREATE TABLE t1 (a, b)  # insert.sqltest
+CREATE TABLE t2 (a, b)  # insert.sqltest
+INSERT INTO t SELECT * FROM t1 INTERSECT SELECT * FROM t2  # insert.sqltest
+INSERT INTO t1 VALUES (1, 100), (2, 200)  # insert.sqltest
+INSERT INTO t2 VALUES (2, 200), (3, 300)  # insert.sqltest
+CREATE TABLE t3 (a, b)  # insert.sqltest
+INSERT INTO t SELECT * FROM t1 INTERSECT SELECT * FROM t2 INTERSECT SELECT * FROM t3  # insert.sqltest
+INSERT INTO t3 VALUES (2, 200), (4, 400)  # insert.sqltest
+INSERT INTO t SELECT * FROM t1 EXCEPT SELECT * FROM t2  # insert.sqltest
+CREATE TABLE t (a INTEGER PRIMARY KEY)  # insert.sqltest
+insert into t values (-2),(13)  # insert.sqltest
+select * from t order by a asc  # insert.sqltest
+CREATE TABLE t (a INTEGER PRIMARY KEY NOT NULL, b)  # insert.sqltest
+insert into t values (1, 2)  # insert.sqltest
+select * from t  # insert.sqltest
+CREATE TABLE q (x INTEGER PRIMARY KEY, y)  # insert.sqltest
+INSERT INTO q VALUES (9223372036854775807, 1)  # insert.sqltest
+INSERT INTO q(y) VALUES (2)  # insert.sqltest
+INSERT INTO q(y) VALUES (3)  # insert.sqltest
+SELECT COUNT(*) FROM q  # insert.sqltest
+CREATE INDEX t_idx ON t(x)  # insert.sqltest
+CREATE TABLE t (x TEXT, y)  # insert.sqltest
+INSERT INTO t VALUES (replace(hex(zeroblob(1000)), '00', 'a') || 'a', 1)  # insert.sqltest
+INSERT INTO t VALUES (replace(hex(zeroblob(1000)), '00', 'a') || 'b', 2)  # insert.sqltest
+INSERT INTO t VALUES (replace(hex(zeroblob(1000)), '00', 'a') || 'c', 3)  # insert.sqltest
+INSERT INTO t VALUES (replace(hex(zeroblob(1000)), '00', 'a') || 'd', 4)  # insert.sqltest
+INSERT INTO t VALUES (replace(hex(zeroblob(1000)), '00', 'a') || 'e', 5)  # insert.sqltest
+INSERT INTO t VALUES (replace(hex(zeroblob(1000)), '00', 'a') || 'f', 6)  # insert.sqltest
+INSERT INTO t VALUES (replace(hex(zeroblob(1000)), '00', 'a') || 'g', 7)  # insert.sqltest
+INSERT INTO t VALUES (replace(hex(zeroblob(1000)), '00', 'a') || 'h', 8)  # insert.sqltest
+SELECT COUNT(*) FROM t WHERE x >= replace(hex(zeroblob(100)), '00', 'a')  # insert.sqltest
+CREATE TABLE test (id INTEGER, name TEXT)  # insert.sqltest
+INSERT INTO test (id, name) VALUES (1, "Dave")  # insert.sqltest
+INSERT INTO test (id,name) VALUES (2, 'Alice')  # insert.sqltest
+SELECT * FROM test ORDER BY id  # insert.sqltest
+CREATE TABLE mixed (a TEXT, b TEXT, c TEXT)  # insert.sqltest
+INSERT INTO mixed (a,b,c) VALUES ("double", 'single', "another")  # insert.sqltest
+SELECT * FROM mixed  # insert.sqltest
+CREATE TABLE users ( id INTEGER, name TEXT, email TEXT )  # insert.sqltest
+INSERT INTO users (name) values ("Dave")  # insert.sqltest
+SELECT name FROM users  # insert.sqltest
+CREATE TABLE items (id INTEGER, description TEXT, category TEXT)  # insert.sqltest
+INSERT INTO items (id, description, category) VALUES (1, "First_item", "category_a"), (2, 'Second_item', "category_b"), (3, "Third_item", 'category_c')  # insert.sqltest
+SELECT id, description, category FROM items ORDER BY id  # insert.sqltest
+CREATE TABLE inner_quotes_test (id INTEGER, content TEXT)  # insert.sqltest
+INSERT INTO inner_quotes_test VALUES (1, '"foo"')  # insert.sqltest
+INSERT INTO inner_quotes_test VALUES (2, "'bar'")  # insert.sqltest
+SELECT id, content FROM inner_quotes_test ORDER BY id  # insert.sqltest
+CREATE TABLE test_dqs_off (id INTEGER, name TEXT)  # insert.sqltest
+INSERT INTO test_dqs_off (id, name) VALUES (1, "Dave")  # insert.sqltest
+create table t (x, y, z)  # insert.sqltest
+insert into t(y, z) values (5, 6), (7, 8)  # insert.sqltest
+insert into t(z, x) values (1, 2), (3, 4)  # insert.sqltest
+create table q (x, y, z)  # insert.sqltest
+insert into q values (1, 2, 3), (4, 5, 6)  # insert.sqltest
+insert into t(y, z) select z, y from q  # insert.sqltest
+insert into t(z, x) select y, x from q  # insert.sqltest
+insert into t(z, x, y, rowid) values (1, 2, 3, 4), (5, 6, 7, 8)  # insert.sqltest
+insert into t(z, x, y, rowid) values (9, 10, 11, 12)  # insert.sqltest
+select rowid, x, y, z from t  # insert.sqltest
+create table t (x, y INTEGER PRIMARY KEY, z)  # insert.sqltest
+insert into t(z, x, rowid, y) values (-1, -2, -3, -4), (-5, -6, -7, -8)  # insert.sqltest
+insert into t(z, x, rowid, y) values (-9, -10, -11, -12)  # insert.sqltest
+CREATE TABLE test (id INTEGER,name NULL)  # insert.sqltest
+INSERT INTO test (id, name) VALUES (1, NULL)  # insert.sqltest
+CREATE TABLE test (id INTEGER unique)  # insert.sqltest
+insert into test values (1)  # insert.sqltest
+create table t (x)  # insert.sqltest
+insert into t(rowid, x) values (1, 1)  # insert.sqltest
+insert into t(rowid, x) values (1, 2)  # insert.sqltest
+CREATE TABLE t (a, b, PRIMARY KEY (a, b))  # insert.sqltest
+INSERT INTO t VALUES (1, 1)  # insert.sqltest
+CREATE UNIQUE INDEX t_lower ON t (lower(a))  # insert.sqltest
+INSERT INTO t VALUES ('X')  # insert.sqltest
+INSERT INTO t VALUES ('x')  # insert.sqltest
+INSERT INTO t VALUES ('X', 1), ('y', 2)  # insert.sqltest
+UPDATE t SET a = 'x' WHERE b = 2  # insert.sqltest
+CREATE UNIQUE INDEX t_plus ON t (a + 0)  # insert.sqltest
+INSERT INTO t VALUES (1), (1)  # insert.sqltest
+CREATE TABLE t (Id TEXT, PRIMARY KEY (ID))  # insert.sqltest
+CREATE TABLE t (Bb, UNIQUE (BB))  # insert.sqltest
+INSERT INTO t VALUES (1), (2)  # insert.sqltest
+UPDATE t SET bb = 1  # insert.sqltest
+CREATE TABLE t (Bb UNIQUE, Cc UNIQUE)  # insert.sqltest
+INSERT INTO t VALUES (1, 1), (2, 2)  # insert.sqltest
+INSERT INTO t VALUES (1, 9) ON CONFLICT (bb) DO UPDATE SET cc = 2  # insert.sqltest
+CREATE TABLE t (Bb)  # insert.sqltest
+CREATE UNIQUE INDEX i ON t (BB)  # insert.sqltest
+CREATE TABLE test (id INTEGER, name TEXT, value REAL)  # insert.sqltest
+INSERT INTO test (id, name, value) VALUES (1, 'test', 10.5) RETURNING id  # insert.sqltest
+INSERT INTO test (id, name, value) VALUES (1, 'test', 10.5) RETURNING id, name  # insert.sqltest
+INSERT INTO test (id, name, value) VALUES (1, 'test', 10.5) RETURNING *  # insert.sqltest
+CREATE TABLE test (id INTEGER)  # insert.sqltest
+INSERT INTO test (id) VALUES (1) RETURNING 42  # insert.sqltest
+CREATE TABLE test (id INTEGER, value INTEGER)  # insert.sqltest
+INSERT INTO test (id, value) VALUES (1, 10) RETURNING 2 * value  # insert.sqltest
+CREATE TABLE test (id INTEGER, x INTEGER, y INTEGER)  # insert.sqltest
+INSERT INTO test (id, x, y) VALUES (1, 5, 3) RETURNING x + y * 2  # insert.sqltest
+INSERT INTO test (id, name) VALUES (1, 'hello') RETURNING upper(name)  # insert.sqltest
+CREATE TABLE test (id INTEGER, name TEXT, value INTEGER)  # insert.sqltest
+INSERT INTO test (id, name, value) VALUES (1, 'test', 10) RETURNING id, upper(name), value * 3  # insert.sqltest
+INSERT INTO test (id, name) VALUES (1, 'first'), (2, 'second') RETURNING id, name  # insert.sqltest
+CREATE TABLE test (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT)  # insert.sqltest
+INSERT INTO test (name) VALUES ('test') RETURNING id, name  # insert.sqltest
+CREATE TABLE test (name TEXT)  # insert.sqltest
+INSERT INTO test (name) VALUES ('test') RETURNING rowid, name  # insert.sqltest
+INSERT INTO test (id, name, value) VALUES (1, NULL, NULL) RETURNING id, name, value  # insert.sqltest
+CREATE TABLE test (id INTEGER,name NULL NOT NULL)  # insert.sqltest
+CREATE TABLE test (id INTEGER, value TEXT)  # insert.sqltest
+INSERT INTO test (id, value) VALUES (1, true) RETURNING id, value  # insert.sqltest
+INSERT INTO test (id, value) VALUES (1, false) RETURNING id, value  # insert.sqltest
+CREATE TABLE true (id INTEGER, value TEXT)  # insert.sqltest
+INSERT INTO true (id, value) VALUES (1, true) RETURNING id, value  # insert.sqltest
+CREATE TABLE false (id INTEGER, true TEXT)  # insert.sqltest
+INSERT INTO false (id, true) VALUES (1, false) RETURNING id, false  # insert.sqltest
+CREATE TABLE t (x INTEGER PRIMARY KEY, y DEFAULT 666, z)  # insert.sqltest
+INSERT INTO t DEFAULT VALUES  # insert.sqltest
+CREATE TABLE t (id INTEGER PRIMARY KEY, x DEFAULT 1)  # insert.sqltest
+INSERT INTO t(id, x) VALUES (1, 2)  # insert.sqltest
+UPDATE t SET x = NULL WHERE id = 1  # insert.sqltest
+CREATE TABLE t (x)  # insert.sqltest
+INSERT INTO T SELECT * FROM (SELECT * FROM t)  # insert.sqltest
+INSERT INTO T VALUES (1)  # insert.sqltest
+INSERT INTO t(rowid) SELECT rowid FROM t  # insert.sqltest
+CREATE TABLE t(a INTEGER PRIMARY KEY)  # insert.sqltest
+INSERT INTO t(a) SELECT rowid FROM t  # insert.sqltest
+INSERT INTO t VALUES (2)  # insert.sqltest
+CREATE TABLE t(a INTEGER PRIMARY KEY DESC)  # insert.sqltest
+INSERT INTO t(a) VALUES (123)  # insert.sqltest
+SELECT rowid, * FROM t  # insert.sqltest
+CREATE TABLE t(a INTEGER, PRIMARY KEY (a DESC))  # insert.sqltest
+INSERT OR IGNORE INTO t VALUES (2)  # insert.sqltest
+INSERT INTO t VALUES (1,'x'),(2,'y')  # insert.sqltest
+INSERT OR IGNORE INTO t VALUES (3,'y')  # insert.sqltest
+SELECT a,b FROM t ORDER BY a  # insert.sqltest
+-- conflicts on a INSERT OR IGNORE INTO t VALUES (3,20,300)  # insert.sqltest
+-- conflicts on b INSERT OR IGNORE INTO t VALUES (1,20,300)  # insert.sqltest
+-- conflicts on both SELECT a,b,c FROM t ORDER BY a  # insert.sqltest
+CREATE TABLE t(a UNIQUE, b UNIQUE, c)  # insert.sqltest
+INSERT INTO t VALUES (1,10,100),(2,20,200)  # insert.sqltest
+INSERT OR IGNORE INTO t VALUES (1,30,300)  # insert.sqltest
+CREATE TABLE t(a INTEGER UNIQUE)  # insert.sqltest
+INSERT INTO t VALUES (2),(4)  # insert.sqltest
+INSERT OR IGNORE INTO t VALUES (1),(2),(3),(4),(5)  # insert.sqltest
+CREATE TABLE dst(a INTEGER UNIQUE)  # insert.sqltest
+CREATE TABLE src(x)  # insert.sqltest
+INSERT INTO dst VALUES (2)  # insert.sqltest
+INSERT INTO src VALUES (1),(2),(2),(3)  # insert.sqltest
+INSERT OR IGNORE INTO dst SELECT x FROM src  # insert.sqltest
+SELECT a FROM dst ORDER BY a  # insert.sqltest
+INSERT INTO t VALUES (1),(NULL),(NULL)  # insert.sqltest
+INSERT OR IGNORE INTO t VALUES (1),(NULL)  # insert.sqltest
+SELECT COUNT(*) FROM t WHERE a IS NULL  # insert.sqltest
+CREATE TABLE t(data TEXT UNIQUE)  # insert.sqltest
+INSERT INTO t VALUES ('x'),('y'),('z')  # insert.sqltest
+INSERT OR IGNORE INTO t VALUES ('y')  # insert.sqltest
+SELECT rowid, data FROM t WHERE data='y'  # insert.sqltest
+INSERT OR IGNORE INTO t VALUES (5,'first'),(6,'x'),(5,'second'),(5,'third')  # insert.sqltest
+CREATE TABLE t(a, b, c)  # insert.sqltest
+INSERT INTO t VALUES (1, 2)  # insert.sqltest
+INSERT INTO t(a, b, c) VALUES (1, 2)  # insert.sqltest
+INSERT INTO t(a, b) VALUES (1, 2, 3)  # insert.sqltest
+CREATE TABLE dst(a, b, c)  # insert.sqltest
+CREATE TABLE src(x, y)  # insert.sqltest
+INSERT INTO dst SELECT x, y FROM src  # insert.sqltest
+INSERT INTO src VALUES (1, 2)  # insert.sqltest
+CREATE TABLE dst(a, b)  # insert.sqltest
+CREATE TABLE src(x, y, z)  # insert.sqltest
+INSERT INTO dst SELECT x, y, z FROM src  # insert.sqltest
+INSERT INTO src VALUES (1, 2, 3)  # insert.sqltest
+INSERT INTO dst SELECT * FROM src  # insert.sqltest
+CREATE TABLE dst(a, b, c, d)  # insert.sqltest
+INSERT INTO dst(a, b) SELECT x, y, z FROM src  # insert.sqltest
+INSERT INTO t(b, c) VALUES (2)  # insert.sqltest
+INSERT INTO t(a) VALUES (1, 2)  # insert.sqltest
+create table t(a)  # insert.sqltest
+insert into t(a, a) values (2, 3)  # insert.sqltest
+CREATE TABLE t(a unique, b text)  # insert.sqltest
+INSERT INTO t VALUES (2, 'foo'),(3, 'bar')  # insert.sqltest
+INSERT OR IGNORE INTO t values (2, 'baz')  # insert.sqltest
+INSERT OR REPLACE INTO t values (2, 'baz')  # insert.sqltest
+CREATE TABLE t(a unique)  # insert.sqltest
+INSERT INTO t VALUES (2),(3)  # insert.sqltest
+INSERT OR IGNORE INTO t values (1),(2),(3)  # insert.sqltest
+SELECT * FROM t order by a  # insert.sqltest
+CREATE TABLE t(a INTEGER UNIQUE, b TEXT)  # insert.sqltest
+INSERT OR IGNORE INTO t VALUES (2,'yy'),(3,'z'),(2,'zzz')  # insert.sqltest
+INSERT OR IGNORE INTO t VALUES (1,'one'),(1,'two'),(1,'three')  # insert.sqltest
+CREATE TABLE t(a INTEGER PRIMARY KEY, b INTEGER UNIQUE)  # insert.sqltest
+INSERT INTO t(a,b) VALUES (100,1)  # insert.sqltest
+INSERT INTO t(a,b) VALUES (200,1) ON CONFLICT(b) DO NOTHING  # insert.sqltest
+INSERT INTO t(a,b) VALUES (1,10),(2,20)  # insert.sqltest
+INSERT INTO t(a,b) VALUES (3,30),(4,30) ON CONFLICT(b) DO NOTHING  # insert.sqltest
+INSERT OR REPLACE INTO t VALUES (2,'yy'),(3,'z')  # insert.sqltest
+INSERT OR REPLACE INTO t VALUES (5,'one'),(5,'two'),(5,'three')  # insert.sqltest
+SELECT a,b FROM t  # insert.sqltest
+INSERT INTO t VALUES (5,'orig')  # insert.sqltest
+INSERT OR REPLACE INTO t VALUES (5,'first'),(5,'second')  # insert.sqltest
+INSERT OR REPLACE INTO t(a,b) VALUES (1,'foo'),(1,'bar')  # insert.sqltest
+INSERT INTO src VALUES (1),(1),(2)  # insert.sqltest
+INSERT OR REPLACE INTO t SELECT x FROM src  # insert.sqltest
+CREATE TABLE t( a INTEGER PRIMARY KEY, b TEXT NOT NULL DEFAULT 'd' )  # insert.sqltest
+INSERT INTO t VALUES (1,'x')  # insert.sqltest
+INSERT OR REPLACE INTO t(a,b) VALUES (1,NULL)  # insert.sqltest
+INSERT OR REPLACE INTO t(a) VALUES (1)  # insert.sqltest
+CREATE TABLE t(a INTEGER PRIMARY KEY, b TEXT NOT NULL)  # insert.sqltest
+CREATE TABLE t( a INTEGER, b INTEGER, c TEXT, UNIQUE(a,b) )  # insert.sqltest
+INSERT INTO t VALUES (1,1,'x'),(1,2,'y')  # insert.sqltest
+INSERT OR REPLACE INTO t VALUES (1,2,'yy')  # insert.sqltest
+SELECT a,b,c FROM t ORDER BY a,b  # insert.sqltest
+INSERT OR REPLACE INTO t VALUES (1,1,'one'), (1,1,'two'), (1,1,'three')  # insert.sqltest
+SELECT a,b,c FROM t  # insert.sqltest
+CREATE TABLE t(a INTEGER, b TEXT)  # insert.sqltest
+CREATE UNIQUE INDEX t_a_u ON t(a)  # insert.sqltest
+CREATE TABLE t( id INTEGER PRIMARY KEY, k TEXT, c0 TEXT, c1 INT )  # insert.sqltest
+CREATE UNIQUE INDEX idx_expr_partial ON t(UPPER(k), length(c0)) WHERE c1 IS NOT NULL  # insert.sqltest
+INSERT INTO t(id, k, c0, c1) VALUES (1, 'foo', 'abcd', 1)  # insert.sqltest
+INSERT INTO t(id, k, c0, c1) VALUES (2, 'bar', 'wxyz', 1)  # insert.sqltest
+INSERT INTO t(id, k, c0, c1) VALUES (2, 'baz', 'xx', 5) ON CONFLICT(id) DO UPDATE SET k = 'foo', c0 = 'zzzz', c1 = 1  # insert.sqltest
+INSERT INTO t(id, k, c0, c1) VALUES (2, 'FOO', 'zzzz', 5)  # insert.sqltest
+SELECT k || '|' || c0 || '|' || coalesce(c1, 'NULL') FROM t ORDER BY id  # insert.sqltest
+UPDATE t SET c1 = NULL WHERE id = 1  # insert.sqltest
+DELETE FROM t WHERE id = 1  # insert.sqltest
+INSERT INTO t(id, k, c0, c1) VALUES (1, 'foo', 'abcd', 3)  # insert.sqltest
+INSERT INTO t(id, k, c0, c1) VALUES (2, 'FOO', 'zzzz', 3)  # insert.sqltest
+SELECT upper(k) || '|' || length(c0) || '|' || c1 FROM t  # insert.sqltest
+CREATE TABLE co (name TEXT, v)  # insert.sqltest
+CREATE UNIQUE INDEX co_name_nocase ON co(name COLLATE NOCASE)  # insert.sqltest
+INSERT INTO co VALUES ('Alice', 1)  # insert.sqltest
+INSERT INTO co VALUES ('aLiCe', 9) ON CONFLICT DO UPDATE SET v = excluded.v  # insert.sqltest
+SELECT name, v FROM co  # insert.sqltest
+CREATE TABLE log(msg TEXT)  # insert.sqltest
+CREATE TABLE t(id INTEGER PRIMARY KEY, val INT)  # insert.sqltest
+CREATE TRIGGER trg AFTER UPDATE ON t BEGIN INSERT INTO log VALUES ('updated')  # insert.sqltest
+INSERT INTO t VALUES (1, 100)  # insert.sqltest
+INSERT INTO t VALUES (1, 200) ON CONFLICT(id) DO UPDATE SET val=excluded.val  # insert.sqltest
+SELECT * FROM log  # insert.sqltest
+CREATE TRIGGER trg BEFORE UPDATE ON t BEGIN INSERT INTO log VALUES ('before')  # insert.sqltest
+CREATE TRIGGER trg BEFORE UPDATE ON t BEGIN INSERT INTO log VALUES ('after')  # insert.sqltest
+CREATE TABLE log(seq INTEGER PRIMARY KEY, msg TEXT)  # insert.sqltest
+CREATE TRIGGER trg_after AFTER UPDATE ON t BEGIN INSERT INTO log(msg) VALUES ('after')  # insert.sqltest
+CREATE TRIGGER trg_before BEFORE UPDATE ON t BEGIN INSERT INTO log(msg) VALUES ('before')  # insert.sqltest
+SELECT msg FROM log ORDER BY seq  # insert.sqltest
+CREATE TABLE child_deferred(id INTEGER PRIMARY KEY, pid INT, FOREIGN KEY(pid) REFERENCES parent(id) DEFERRABLE INITIALLY DEFERRED)  # insert.sqltest
+CREATE TABLE child_immediate(id INTEGER PRIMARY KEY, pid INT, FOREIGN KEY(pid) REFERENCES parent(id))  # insert.sqltest
+CREATE TABLE parent(id PRIMARY KEY)  # insert.sqltest
+CREATE TRIGGER trg AFTER UPDATE OF pid ON child_deferred BEGIN INSERT INTO child_immediate VALUES (NEW.id + 1000, NEW.pid)  # insert.sqltest
+INSERT INTO child_deferred VALUES (1, 1)  # insert.sqltest
+INSERT INTO child_deferred VALUES (1, 999) ON CONFLICT(id) DO UPDATE SET pid=excluded.pid  # insert.sqltest
+INSERT INTO parent VALUES (1)  # insert.sqltest
+PRAGMA foreign_keys=ON  # insert.sqltest
+CREATE TABLE t(a INTEGER, b INT NOT NULL, c INTEGER)  # insert.sqltest
+INSERT OR IGNORE INTO t VALUES (1, NULL, 3)  # insert.sqltest
+INSERT OR IGNORE INTO t VALUES (1, 2, 3), (4, NULL, 6), (7, 8, 9)  # insert.sqltest
+CREATE TABLE t(a INTEGER, b INT NOT NULL)  # insert.sqltest
+INSERT OR IGNORE INTO t VALUES (1, NULL), (2, NULL), (3, NULL)  # insert.sqltest
+CREATE TABLE t(a INT NOT NULL, b INT NOT NULL, c INTEGER)  # insert.sqltest
+INSERT OR IGNORE INTO t VALUES (1, 2, 3), (NULL, 5, 6), (7, NULL, 9), (10, 11, 12)  # insert.sqltest
+CREATE TABLE dst(a INTEGER, b INT NOT NULL, c INTEGER)  # insert.sqltest
+INSERT INTO src VALUES (1, 2, 3), (4, NULL, 6), (7, 8, 9)  # insert.sqltest
+INSERT OR IGNORE INTO dst SELECT * FROM src  # insert.sqltest
+SELECT * FROM dst ORDER BY a  # insert.sqltest
+CREATE TABLE t(a INTEGER UNIQUE, b INT NOT NULL)  # insert.sqltest
+INSERT INTO t VALUES (1, 10)  # insert.sqltest
+INSERT OR IGNORE INTO t VALUES (1, 20), (2, NULL), (3, 30)  # insert.sqltest
+CREATE TABLE t1 (id INTEGER PRIMARY KEY, name TEXT)  # insert.sqltest
+CREATE TABLE t2 (id INTEGER PRIMARY KEY, name TEXT)  # insert.sqltest
+INSERT INTO t1 VALUES (1, 'a'), (2, 'b')  # insert.sqltest
+INSERT INTO t2 SELECT id, name FROM t1 UNION SELECT 3, 'c'  # insert.sqltest
+SELECT * FROM t2 ORDER BY id  # insert.sqltest
+CREATE TABLE t (id INTEGER PRIMARY KEY)  # insert.sqltest
+INSERT INTO t SELECT 3 UNION ALL SELECT 4  # insert.sqltest
+SELECT * FROM t ORDER BY id  # insert.sqltest
+CREATE TABLE t2 (id INTEGER PRIMARY KEY, val TEXT)  # insert.sqltest
+INSERT INTO t1 VALUES (1, 'a')  # insert.sqltest
+INSERT INTO t2 SELECT id, val FROM t1 UNION SELECT 2, 'b' UNION SELECT 3, 'c'  # insert.sqltest
+CREATE TABLE t(a PRIMARY KEY, b)  # insert.sqltest
+INSERT INTO t SELECT a+1, 'y' FROM t UNION SELECT a+2, 'z' FROM t  # insert.sqltest
+INSERT INTO t VALUES (1, 'x')  # insert.sqltest
+INSERT INTO t VALUES (-9223372036854775808.0)  # insert.sqltest
+INSERT INTO t VALUES (9223372036854775807.0)  # insert.sqltest
+INSERT INTO t VALUES (426601719749026560.0)  # insert.sqltest
+INSERT INTO t VALUES (-426601719749026560.0)  # insert.sqltest
+INSERT INTO t VALUES (-9223372036854774784.0)  # insert.sqltest
+INSERT INTO t VALUES (5949738080128696532 * 2434505998659733097 % -586451354473716618)  # insert.sqltest
+CREATE TABLE t(id INTEGER PRIMARY KEY, a TEXT UNIQUE)  # insert.sqltest
+INSERT INTO t SELECT value, 'a'||value FROM generate_series(1, 134)  # insert.sqltest
+INSERT OR REPLACE INTO t VALUES(9999, 'a134')  # insert.sqltest
+CREATE UNIQUE INDEX idx ON t(a, b)  # insert.sqltest
+INSERT INTO t SELECT value, value, value FROM generate_series(1, 135)  # insert.sqltest
+INSERT OR REPLACE INTO t VALUES (50, 50, 999)  # insert.sqltest
+SELECT count(*) FROM t WHERE a = 50 AND b = 50  # insert.sqltest
+SELECT id, a FROM t WHERE a = 'a133'  # insert.sqltest
+INSERT INTO t(x) SELECT a FROM t  # insert.sqltest
+CREATE TABLE expensive(id INTEGER PRIMARY KEY, price INTEGER, category TEXT)  # insert.sqltest
+CREATE TABLE products(id INTEGER PRIMARY KEY, price INTEGER, category TEXT)  # insert.sqltest
+INSERT INTO expensive SELECT * FROM products WHERE price > 40 AND category = 'B'  # insert.sqltest
+INSERT INTO expensive SELECT * FROM products p WHERE price > (SELECT AVG(price) FROM products WHERE category = p.category) AND id NOT IN (SELECT id FROM expensive)  # insert.sqltest
+INSERT INTO products VALUES (1, 10, 'A'), (2, 50, 'B'), (3, 200, 'A'), (4, 75, 'B'), (5, 30, 'A')  # insert.sqltest
+SELECT * FROM expensive ORDER BY id  # insert.sqltest
+CREATE TABLE products(id INTEGER PRIMARY KEY, name TEXT, price REAL)  # insert.sqltest
+CREATE TABLE sales(id INTEGER PRIMARY KEY, product_id INTEGER, quantity INTEGER)  # insert.sqltest
+CREATE TABLE summary(product_id INTEGER PRIMARY KEY, name TEXT, total_quantity INTEGER, avg_price REAL)  # insert.sqltest
+INSERT INTO products VALUES (1, 'A', 10.0), (2, 'B', 20.0), (3, 'C', 30.0)  # insert.sqltest
+INSERT INTO sales VALUES (1, 1, 5), (2, 1, 10), (3, 2, 15), (4, 3, 20)  # insert.sqltest
+INSERT INTO summary(product_id, name, total_quantity, avg_price) SELECT p.id, p.name, (SELECT SUM(quantity) FROM sales WHERE product_id = p.id), (SELECT AVG(price) FROM products WHERE id = p.id) FROM products p  # insert.sqltest
+SELECT * FROM summary ORDER BY product_id  # insert.sqltest
+CREATE TABLE p(id INT PRIMARY KEY, x INT)  # insert.sqltest
+CREATE TABLE q(pid INT, val INT)  # insert.sqltest
+CREATE TABLE r(a INT, b INT, c INT)  # insert.sqltest
+INSERT INTO p VALUES (1,10),(2,20),(3,30)  # insert.sqltest
+INSERT INTO q VALUES (1,100),(1,101),(2,200),(3,300)  # insert.sqltest
+INSERT INTO r SELECT p.id, (SELECT val FROM q WHERE pid = p.id LIMIT 1), (SELECT x FROM p AS p2 WHERE p2.id = p.id) FROM p  # insert.sqltest
+SELECT * FROM r ORDER BY a  # insert.sqltest
+CREATE INDEX i3 ON v0 (c1)  # insert.sqltest
+CREATE TABLE v0 (c1 INTEGER PRIMARY KEY AUTOINCREMENT, c2 TEXT)  # insert.sqltest
+INSERT INTO v0 (c2) VALUES ('x') RETURNING c1, c2  # insert.sqltest
+CREATE INDEX idx_ipk ON t_ipk (c1)  # insert.sqltest
+CREATE TABLE t_ipk (c1 INTEGER PRIMARY KEY, c2 TEXT)  # insert.sqltest
+INSERT INTO t_ipk (c2) VALUES ('a')  # insert.sqltest
+INSERT INTO t_ipk (c2) VALUES ('b')  # insert.sqltest
+CREATE INDEX idx_ipk2 ON t_ipk2 (c1)  # insert.sqltest
+CREATE TABLE t_ipk2 (c1 INTEGER PRIMARY KEY, c2 TEXT)  # insert.sqltest
+INSERT INTO t_ipk2 (c2) VALUES ('b')  # insert.sqltest
+INSERT INTO t_ipk2 VALUES (10, 'a')  # insert.sqltest
+CREATE TABLE t_serial (id SERIAL PRIMARY KEY, name TEXT NOT NULL)  # insert.sqltest
+INSERT INTO t_serial (name) VALUES ('alice')  # insert.sqltest
+SELECT typeof(id), id, name FROM t_serial  # insert.sqltest
+INSERT INTO t_serial (id, name) VALUES (NULL, 'bob')  # insert.sqltest
+CREATE TABLE t_text (id TEXT PRIMARY KEY, name TEXT NOT NULL)  # insert.sqltest
+INSERT INTO t_text (name) VALUES ('alice')  # insert.sqltest
+SELECT typeof(id), id, name FROM t_text  # insert.sqltest
+CREATE TABLE t_int (id INTEGER PRIMARY KEY, name TEXT NOT NULL)  # insert.sqltest
+INSERT INTO t_int (name) VALUES ('alice')  # insert.sqltest
+SELECT typeof(id), id, name FROM t_int  # insert.sqltest
+CREATE TABLE test1 (one int, two int, three int)  # insert.sqltest
+INSERT INTO test1 VALUES(1,2)  # insert.sqltest
+INSERT INTO test1 VALUES(1,2,3,4)  # insert.sqltest
+CREATE TABLE t1 (x)  # insert.sqltest
+INSERT INTO t1 VALUES (1, 2, 3)  # insert.sqltest
+INSERT INTO t1 SELECT 1,2,3,4,5,6,7 UNION ALL SELECT 1,2,3,4,5,6,7 ORDER BY 1  # insert.sqltest
+CREATE TABLE t (id INTEGER PRIMARY KEY, k TEXT, c0 INT)  # insert.sqltest
+CREATE UNIQUE INDEX idx_a ON t(k, c0) WHERE 1  # insert.sqltest
+CREATE UNIQUE INDEX idx_b ON t(upper(c0)) WHERE c0 BETWEEN -6 AND -6  # insert.sqltest
+INSERT INTO t VALUES (NULL, 'B', NULL)  # insert.sqltest
+SELECT id, k, c0 FROM t  # insert.sqltest
+CREATE TABLE rowid_trigger_target (id INTEGER PRIMARY KEY, value TEXT)  # insert.sqltest
+CREATE TRIGGER rowid_trigger BEFORE INSERT ON rowid_trigger_target BEGIN UPDATE rowid_trigger_target SET value = 'updated'  # insert.sqltest
+INSERT INTO rowid_trigger_target VALUES (-915518, 'first'), (-513681, 'second'), (NULL, 'generated')  # insert.sqltest
+INSERT INTO rowid_trigger_target VALUES (591505, 'prior')  # insert.sqltest
+SELECT id, value FROM rowid_trigger_target ORDER BY id  # insert.sqltest
+CREATE TABLE t(id INT PRIMARY KEY, a INT, c INT AS (a)) STRICT  # insert.sqltest
+INSERT OR IGNORE INTO t(id, a) VALUES (NULL, 1)  # insert.sqltest
+select * from users, products limit 1  # join_default.sqltest
+select first_name, price from users, products limit 1  # join_default.sqltest
+select users.first_name, products.name from users join products where products.id = 1 limit 2  # join_default.sqltest
+select users.first_name, products.name from users join products where users.id = 1 limit 2  # join_default.sqltest
+select users.first_name as user_name, products.name as product_name from users join products on users.id = products.id  # join_default.sqltest
+select first_name, name from users join products on first_name != name limit 1  # join_default.sqltest
+select users.first_name as user_name, products.name as product_name from users join products on users.first_name = products.name  # join_default.sqltest
+select u1.first_name as user_name, u2.first_name as neighbor_name from users u1 join users as u2 on u1.id = u2.id + 1 limit 1  # join_default.sqltest
+select u1.first_name as user_name, u2.first_name as neighbor_name from users u1 join users as u2 on u1.id = u2.id + 1 where u1.id = 5 limit 1  # join_default.sqltest
+select u.first_name, p.name from users u join products as p where 1 limit 5  # join_default.sqltest
+select u.first_name from users u join products as p where 0 limit 5  # join_default.sqltest
+select users.first_name as user_name, products.name as product_name from users left join products on users.id = products.id limit 12  # join_default.sqltest
+select u.first_name, p.name from users u left join products as p on u.id = p.id where u.id >= 10 limit 5  # join_default.sqltest
+select users.first_name, products.name from users left join products on users.id < 2 where users.id < 3  # join_default.sqltest
+select users.id, price from users left join products on users.id = products.id where products.price is not null order by users.id  # join_default.sqltest
+select u.rowid, p.rowid from users u left join products as p on u.rowid = p.rowid where u.rowid >= 10 order by u.rowid limit 5  # join_default.sqltest
+select u.first_name, p.name from users u left join products as p on true limit 1  # join_default.sqltest
+select u.first_name, p.name from users u left join products as p on false limit 1  # join_default.sqltest
+select u.first_name, p.name from users u left join products as p where false limit 1  # join_default.sqltest
+select users.first_name as user_name, products.name as product_name from users left join products on users.first_name = products.name order by users.id limit 3  # join_default.sqltest
+select u1.first_name as user_name, u2.first_name as neighbor_name from users u1 left join users as u2 on u1.id = u2.id + 1 limit 2  # join_default.sqltest
+select u1.first_name as user_name, u2.first_name as neighbor_name from users u1 left join users as u2 on u2.id = u1.id + 1 limit 2  # join_default.sqltest
+select u1.first_name as user_name, u2.first_name as neighbor_name from users u1 left join users as u2 on u1.id = u2.id + 1 where u1.id = 5 limit 2  # join_default.sqltest
+select u.first_name, p.name from users u left join products as p on u.id = p.id and u.first_name = p.name limit 2  # join_default.sqltest
+select u.first_name, p.name from users u left join products as p on u.id = p.id or u.first_name = p.name limit 2  # join_default.sqltest
+select u.first_name, p.name from users u left join products as p where u.id = p.id or u.first_name = p.name limit 2  # join_default.sqltest
+select users.first_name, products.name from users left join products on users.id = products.id where users.first_name like 'Jam%' order by null limit 2  # join_default.sqltest
+select users.first_name, products.name from users left join products on users.id = products.id order by products.name limit 1  # join_default.sqltest
+select u.first_name, p.name from users u left join products as p on 1 limit 5  # join_default.sqltest
+select u.first_name, p.name from users u left join products as p on 0 limit 5  # join_default.sqltest
+select u1.first_name, u2.first_name, u3.first_name, u4.first_name from users u1 join users u2 on u1.id = u2.id join users u3 on u2.id = u3.id + 1 join users u4 on u3.id = u4.id + 1 limit 1  # join_default.sqltest
+select * from users u join users u2 on u.id=u2.id join products p on u2.id = p.id limit 3  # join_default.sqltest
+select u.first_name, p.name, p2.name from users u left join products p on p.name = u.first_name join products p2 on length(p2.name) > 8 where u.first_name = 'Franklin'  # join_default.sqltest
+select u.first_name, u2.first_name, p.name from users u join users u2 on u.id = u2.id + 1 left join products p on p.name = u.first_name where u.first_name = 'Franklin'  # join_default.sqltest
+select u.first_name, u2.first_name, p.name from users u join users u2 on u.id = u2.id + 1 left join products p on p.name = u.first_name or p.name like 'sweat%' where u.first_name = 'Franklin'  # join_default.sqltest
+select u.first_name, p.name, u2.first_name from users u left join products as p on 0 join users u2 on 1 limit 5  # join_default.sqltest
+select u.first_name, p.name, u2.first_name from users u left join products as p on 1 join users u2 on 0 limit 5  # join_default.sqltest
+select u.first_name, p.name from users u join products p on u.id = p.id and u.age > 70  # join_default.sqltest
+select * from users join products using (id) limit 3  # join_default.sqltest
+select u.first_name, u.last_name, p.name from users u join users u2 using(id) join products p using(id) limit 3  # join_default.sqltest
+select u.first_name, u.last_name, p.name from users u join users u2 using(id) join [products] p using(`id`) limit 3  # join_default.sqltest
+select * from users natural join products limit 3  # join_default.sqltest
+select u.first_name, u2.last_name, p.name from users u natural join users u2 natural join products p limit 3  # join_default.sqltest
+select u.id, u2.id, p.id from users u natural join products p join users u2 using (first_name) limit 3  # join_default.sqltest
+select users.id, users.first_name as user_name, products.name as product_name from users left join products on users.id = products.id where users.id < 13 order by users.id desc limit 3  # join_default.sqltest
+SELECT p.name, u.email FROM products p JOIN users u ON substr(p.name,1,2) = lower(substr(u.first_name, 1,2)) ORDER BY p.name, u.email limit 2  # join_default.sqltest
+select * from products order by price  # orderby_default.sqltest
+select * from products order by price desc  # orderby_default.sqltest
+select * from products order by name limit 5  # orderby_default.sqltest
+select * from products order by name desc limit 5  # orderby_default.sqltest
+select id, name from products order by name limit 5  # orderby_default.sqltest
+select id, name from products order by name desc limit 5  # orderby_default.sqltest
+select price, name from products where price > 70 order by name  # orderby_default.sqltest
+select price, name from products where price > 70 order by name desc  # orderby_default.sqltest
+select u.first_name from users u order by u.first_name limit 1  # orderby_default.sqltest
+select u.first_name from users u order by u.first_name desc limit 1  # orderby_default.sqltest
+select first_name, last_name, age from users order by 3,2 limit 2  # orderby_default.sqltest
+select first_name, last_name, age from users order by 3 desc, 2 asc limit 2  # orderby_default.sqltest
+select first_name, last_name, age from users order by 3 asc, 2 desc limit 2  # orderby_default.sqltest
+select first_name, last_name, age from users order by 3 asc, 2 desc limit 10  # orderby_default.sqltest
+select u.first_name, sum(u.age) from users u group by u.first_name order by SUM(u.aGe) desc limit 10  # orderby_default.sqltest
+select u.first_name, length(group_concat(u.last_name)) from users u group by u.first_name order by max(u.email) desc limit 5  # orderby_default.sqltest
+select u.first_name as fF, count(1) > 0 as cC from users u where fF = 'Jamie' group by fF order by cC  # orderby_default.sqltest
+select first_name from users order by age desc, first_name asc limit 3  # orderby_default.sqltest
+select first_name from users order by id desc limit 3  # orderby_default.sqltest
+select count(1) from (select * from users order by age desc)  # orderby_default.sqltest
+select first_name, age from users order by age desc, first_name asc limit 3 offset 666  # orderby_default.sqltest
+select first_name, age from users where age <= 50 order by age desc, first_name asc limit 5  # orderby_default.sqltest
+select first_name, age from users where age <= 50 and age >= 49 order by age asc limit 5  # orderby_default.sqltest
+select id from users where id < 6666 order by id desc limit 5  # orderby_default.sqltest
+select id from users where id <= 6666 order by id desc limit 5  # orderby_default.sqltest
+select count(1) from (select * from users where id < 100 order by id desc)  # orderby_default.sqltest
+select id from users where id < 100 order by id desc limit 3  # orderby_default.sqltest
+select name, name, price from products order by name  # orderby_default.sqltest
+SELECT 1  # select_default.sqltest
+SELECT 2  # select_default.sqltest
+SELECT 0xDEAF  # select_default.sqltest
+SELECT -0xA  # select_default.sqltest
+SELECT true  # select_default.sqltest
+SELECT false  # select_default.sqltest
+SELECT '''a'  # select_default.sqltest
+SELECT x''  # select_default.sqltest
+SELECT x'6C696D626F'  # select_default.sqltest
+SELECT x'F09FA680'  # select_default.sqltest
+SELECT id FROM users LIMIT 0  # select_default.sqltest
+SELECT main.users.id FROM users LIMIT 0  # select_default.sqltest
+SELECT main.wrong.id FROM users LIMIT 0  # select_default.sqltest
+SELECT main.users.wrong FROM users LIMIT 0  # select_default.sqltest
+select price from products limit 2 + 1 - 1  # select_default.sqltest
+SELECT id FROM users ORDER BY id LIMIT true  # select_default.sqltest
+SELECT id FROM users ORDER BY id LIMIT false  # select_default.sqltest
+select price from products limit 1  # select_default.sqltest
+select u.age + 1 from users u where u.age = 91 limit 1  # select_default.sqltest
+select u.age - 1 from users u where u.age = 91 limit 1  # select_default.sqltest
+select u.aGe + 1 from USERS u where U.AGe = 91 limit 1  # select_default.sqltest
+select p.*, p.name from products p limit 1  # select_default.sqltest
+select p.*, u.first_name from users u join products p on u.id = p.id limit 1  # select_default.sqltest
+select `users`.id from [users] where users.[id] = 5  # select_default.sqltest
+select "users".`id` from users where `users`.[id] = 5  # select_default.sqltest
+select rowid, first_name from users u where rowid = 5  # select_default.sqltest
+select u.rowid, first_name from users u where rowid = 5  # select_default.sqltest
+select * from users u where u.id = 5  # select_default.sqltest
+select (price + 100) from products limit 1  # select_default.sqltest
+select case when 0 then 'false' when 1 then 'true' else 'null' end  # select_default.sqltest
+select case when 0 then 0 end  # select_default.sqltest
+select case 1 when 0 then 'zero' when 1 then 'one' else 'two' end  # select_default.sqltest
+select case 0 when 0 then 'first' else 'second' end  # select_default.sqltest
+select case NULL when 0 then 'first' else 'second' end  # select_default.sqltest
+select case NULL when NULL then 'first' else 'second' end  # select_default.sqltest
+select case 'null else' when 0 then 0 when 1 then 1 end  # select_default.sqltest
+select 4 is null, '4' is null, 0 is null, (1 / 2) is null  # select_default.sqltest
+select null is null, (1 / 0) is null, null is (1 / 0), (1 / 0) is (1 / 0)  # select_default.sqltest
+select 4 is not null, '4' is not null, 0 is not null, (1 / 2) is not null  # select_default.sqltest
+select null is not null, (1 / 0) is not null, null is not (1 / 0), (1 / 0) is not (1 / 0)  # select_default.sqltest
+select -997623670 << 0, -997623670 << -1, -997623670 << -10, -997623670 << -30  # select_default.sqltest
+select -997623670 >> 0, -997623670 >> 1, -997623670 >> 10, -997623670 >> 30  # select_default.sqltest
+select 997623670 << 0, 997623670 << -1, 997623670 << -10, 997623670 << -30  # select_default.sqltest
+select 997623670 >> 0, 997623670 >> 1, 997623670 >> 10, 997623670 >> 30  # select_default.sqltest
+select -997623670 << 0, -997623670 << 1, -997623670 << 10, -997623670 << 30  # select_default.sqltest
+select -997623670 >> 0, -997623670 >> -1, -997623670 >> -10, -997623670 >> -30  # select_default.sqltest
+select 997623670 << 0, 997623670 << 1, 997623670 << 10, 997623670 << 30  # select_default.sqltest
+select 997623670 >> 0, 997623670 >> -1, 997623670 >> -10, 997623670 >> -30  # select_default.sqltest
+select 'bar' like 'bar%'  # select_default.sqltest
+select 'bar' not like 'bar%'  # select_default.sqltest
+select 2 % 0.5  # select_default.sqltest
+-- f64::MAX + 1e308  # select_default.sqltest
+SELECT 1.7976931348623157E+308 + 1e308  # select_default.sqltest
+SELECT -1.7976931348623157E+308 - 1e308 -- f64::MIN - 1e308  # select_default.sqltest
+-- i64::MAX  # select_default.sqltest
+-- i64::MIN SELECT 1 << 9223372036854775807  # select_default.sqltest
+SELECT 1 << -1e19  # select_default.sqltest
+SELECT 1 << -9223372036854775808  # select_default.sqltest
+SELECT 1 << 0, 1 << 1, 1 << 2, 1 << 3  # select_default.sqltest
+SELECT 2 << 0, 2 << 1, 2 << 2, 2 << 3  # select_default.sqltest
+SELECT -1 << 0, -1 << 1, -1 << 2, -1 << 3  # select_default.sqltest
+SELECT -2 << 0, -2 << 1, -2 << 2, -2 << 3  # select_default.sqltest
+SELECT -8 << -1, -8 << -2, -8 << -3, -8 << -4  # select_default.sqltest
+SELECT 8 << -1, 8 << -2, 8 << -3, 8 << -4  # select_default.sqltest
+SELECT -1 << 62, -1 << 63, -1 << 64  # select_default.sqltest
+SELECT 1 << 62, 1 << 63, 1 << 64  # select_default.sqltest
+SELECT '-4' << '2'  # select_default.sqltest
+SELECT '1' << '2'  # select_default.sqltest
+SELECT '8' << '-2'  # select_default.sqltest
+SELECT (1 << 2) << 3  # select_default.sqltest
+SELECT (2 << 1) << (1 << 1)  # select_default.sqltest
+SELECT 1.0 << 2  # select_default.sqltest
+SELECT 1.5 << 2  # select_default.sqltest
+SELECT CAST(1 AS INTEGER) << 2  # select_default.sqltest
+SELECT (-9 << ((-6) << (9)) >> ((5)) % -10 - + - (-9))  # select_default.sqltest
+select -'e'  # select_default.sqltest
+select -'E'  # select_default.sqltest
+SELECT *  # select_default.sqltest
+SELECT *, 1  # select_default.sqltest
+SELECT 1 FROM (SELECT *)  # select_default.sqltest
+SELECT 'a' = 'A'  # select_default.sqltest
+SELECT 'a' = 'a'  # select_default.sqltest
+SELECT column1 FROM (VALUES(123))  # select_default.sqltest
+SELECT id FROM users ORDER BY id LIMIT 1  # select_default.sqltest
+SELECT id FROM users ORDER BY id LIMIT '2'  # select_default.sqltest
+SELECT id FROM users ORDER BY id LIMIT 1+2+3  # select_default.sqltest
+SELECT id FROM users ORDER BY id LIMIT 5-2-3  # select_default.sqltest
+SELECT id FROM users ORDER BY id LIMIT (1+1)*2  # select_default.sqltest
+SELECT id FROM users ORDER BY id LIMIT true+2  # select_default.sqltest
+SELECT id FROM users ORDER BY id LIMIT '2'*2+1  # select_default.sqltest
+SELECT id FROM users ORDER BY id LIMIT false+4  # select_default.sqltest
+SELECT id FROM users ORDER BY id LIMIT (1+'1')*(1+1)-(5/5)  # select_default.sqltest
+SELECT id FROM users ORDER BY id LIMIT ('false'+2)  # select_default.sqltest
+SELECT id FROM users ORDER BY id LIMIT COALESCE(NULL,0+1)  # select_default.sqltest
+SELECT sqlite_version()  # select_default.sqltest
+EXPLAIN SELECT 123123123123  # select_default.sqltest
+SELECT ?0  # select_default.sqltest
+select sub.loud_hat from ( select concat(name, '!!!') as loud_hat from products where name = 'hat' ) sub  # subquery_default.sqltest
+with sub as ( select concat(name, '!!!') as loud_hat from products where name = 'hat' ) select sub.loud_hat from sub  # subquery_default.sqltest
+select sub.loud_hat from ( select concat(name, '!!!') as loud_hat from products ) sub where sub.loud_hat = 'hat!!!'  # subquery_default.sqltest
+with sub as ( select concat(name, '!!!') as loud_hat from products ) select sub.loud_hat from sub where sub.loud_hat = 'hat!!!'  # subquery_default.sqltest
+select loud_hat from ( select concat(name, '!!!') as loud_hat from products where name = 'hat' )  # subquery_default.sqltest
+with cte as ( select concat(name, '!!!') as loud_hat from products where name = 'hat' ) select loud_hat from cte  # subquery_default.sqltest
+select price from ( select * from products where name = 'hat' )  # subquery_default.sqltest
+with cte as ( select * from products where name = 'hat' ) select price from cte  # subquery_default.sqltest
+select price from ( select price from products where name = 'hat' )  # subquery_default.sqltest
+with cte as ( select price from products where name = 'hat' ) select price from cte  # subquery_default.sqltest
+select * from ( select price, price + 1.0, name from products where name = 'hat' )  # subquery_default.sqltest
+with cte as ( select price, price + 1.0, name from products where name = 'hat' ) select * from cte  # subquery_default.sqltest
+select sub.* from ( select price, price + 1.0, name from products where name = 'hat' ) sub  # subquery_default.sqltest
+with sub as ( select price, price + 1.0, name from products where name = 'hat' ) select sub.* from sub  # subquery_default.sqltest
+select sub.loudest_hat from ( select upper(nested_sub.loud_hat) as loudest_hat from ( select concat(name, '!!!') as loud_hat from products where name = 'hat' ) nested_sub ) sub  # subquery_default.sqltest
+with nested_sub as ( select concat(name, '!!!') as loud_hat from products where name = 'hat' ), sub as ( select upper(nested_sub.loud_hat) as loudest_hat from nested_sub ) select sub.loudest_hat from sub  # subquery_default.sqltest
+select upper(sub.loud_name) as loudest_name from ( select concat(name, '!!!') as loud_name from products order by name limit 3 ) sub  # subquery_default.sqltest
+with sub as ( select concat(name, '!!!') as loud_name from products order by name limit 3 ) select upper(sub.loud_name) as loudest_name from sub  # subquery_default.sqltest
+select sub.product_name, p.name from products p join ( select name as product_name from products ) sub on p.name = sub.product_name where p.name = 'hat'  # subquery_default.sqltest
+with sub as ( select name as product_name from products ) select sub.product_name, p.name from products p join sub on p.name = sub.product_name where p.name = 'hat'  # subquery_default.sqltest
+select sub.product_name, p.name from ( select name as product_name from products ) sub join products p on sub.product_name = p.name where sub.product_name = 'hat'  # subquery_default.sqltest
+with sub as ( select name as product_name from products ) select sub.product_name, p.name from sub join products p on sub.product_name = p.name where sub.product_name = 'hat'  # subquery_default.sqltest
+select sub1.sus_name, sub2.truthful_name from ( select name as sus_name from products where name = 'cap' ) sub1 join ( select concat('no ', name) as truthful_name from products where name = 'cap' ) sub2  # subquery_default.sqltest
+with sub1 as ( select name as sus_name from products where name = 'cap' ), sub2 as ( select concat('no ', name) as truthful_name from products where name = 'cap' ) select sub1.sus_name, sub2.truthful_name from sub1 join sub2  # subquery_default.sqltest
+select * from products p join ( select name, price from products where name = 'hat' ) sub on p.name = sub.name  # subquery_default.sqltest
+with sub as ( select name, price from products where name = 'hat' ) select * from products p join sub on p.name = sub.name  # subquery_default.sqltest
+select * from ( select name, price from products where name = 'hat' ) sub join products p on sub.name = p.name  # subquery_default.sqltest
+with sub as ( select name, price from products where name = 'hat' ) select * from sub join products p on sub.name = p.name  # subquery_default.sqltest
+select * from ( select name, price from products where name = 'hat' ) sub1 join ( select price from products where name = 'hat' ) sub2 on sub1.price = sub2.price  # subquery_default.sqltest
+with sub1 as ( select name, price from products where name = 'hat' ), sub2 as ( select price from products where name = 'hat' ) select * from sub1 join sub2 on sub1.price = sub2.price  # subquery_default.sqltest
+select is_jennifer, person_count from ( select first_name = 'Jennifer' as is_jennifer, count(1) as person_count from users group by first_name = 'Jennifer' ) order by person_count asc  # subquery_default.sqltest
+with cte as ( select first_name = 'Jennifer' as is_jennifer, count(1) as person_count from users group by first_name = 'Jennifer' ) select is_jennifer, person_count from cte order by person_count asc  # subquery_default.sqltest
+select is_jennifer, count(1) as person_count from ( select first_name = 'Jennifer' as is_jennifer from users ) group by is_jennifer order by count(1) asc  # subquery_default.sqltest
+with cte as ( select first_name = 'Jennifer' as is_jennifer from users ) select is_jennifer, count(1) as person_count from cte group by is_jennifer order by count(1) asc  # subquery_default.sqltest
+SELECT p.name, sub.funny_name FROM products p JOIN ( select id, concat(name, '-lol') as funny_name from products ) sub USING (id) LIMIT 3  # subquery_default.sqltest
+WITH sub AS ( select id, concat(name, '-lol') as funny_name from products ) SELECT p.name, sub.funny_name FROM products p JOIN sub USING (id) LIMIT 3  # subquery_default.sqltest
+SELECT p.name, sub.funny_name FROM products p JOIN ( select id, concat(name, '-lol') as funny_name from products limit 3 ) sub USING (id)  # subquery_default.sqltest
+WITH sub AS ( select id, concat(name, '-lol') as funny_name from products limit 3 ) SELECT p.name, sub.funny_name FROM products p JOIN sub USING (id)  # subquery_default.sqltest
+SELECT p.name, sub.funny_name FROM products p JOIN ( select id, concat(name, '-lol') as funny_name from products limit 3 ) sub USING (id) LIMIT 2  # subquery_default.sqltest
+WITH sub AS ( select id, concat(name, '-lol') as funny_name from products limit 3 ) SELECT p.name, sub.funny_name FROM products p JOIN sub USING (id) LIMIT 2  # subquery_default.sqltest
+select foo, bar from ( select p.name as foo, u.first_name as bar from products p join users u using (id) ) limit 3  # subquery_default.sqltest
+with cte as ( select p.name as foo, u.first_name as bar from products p join users u using (id) ) select foo, bar from cte limit 3  # subquery_default.sqltest
+with unused as (select last_name from users), sub as (select first_name from users where first_name = 'Jamie' limit 1) select * from sub  # subquery_default.sqltest
+select count(1) from (select distinct age from users)  # subquery_default.sqltest
+select count(1) from ( select distinct first_name, name from users u join products p where u.id < 100 )  # subquery_default.sqltest
+select count(1) from ( select first_name, name from users u join products p where u.id < 100 )  # subquery_default.sqltest
+CREATE TABLE t1 (id TEXT PRIMARY KEY, val TEXT)  # union_all.sqltest
+CREATE TABLE t2 (id TEXT PRIMARY KEY, val TEXT)  # union_all.sqltest
+INSERT INTO t1 VALUES ('1','apple'),('2','banana')  # union_all.sqltest
+INSERT INTO t2 VALUES ('3','xenon'),('4','yam')  # union_all.sqltest
+SELECT 'A' AS dim, val FROM t1 UNION ALL SELECT 'B' AS dim, val FROM t2  # union_all.sqltest
+SELECT 'A' AS dim, val FROM t1 WHERE val = 'apple' UNION ALL SELECT 'B' AS dim, val FROM t2 WHERE val = 'xenon'  # union_all.sqltest
+SELECT 'A' AS dim, val FROM t1 WHERE id IN (SELECT id FROM t1 WHERE val = 'apple') UNION ALL SELECT 'B' AS dim, val FROM t2 WHERE id IN (SELECT id FROM t2 WHERE val = 'xenon')  # union_all.sqltest
+SELECT 'A' AS dim, val, 1 AS n FROM t1 WHERE id IN (SELECT id FROM t1 WHERE val = 'apple') UNION ALL SELECT 'B' AS dim, val, 2 AS n FROM t2 WHERE id IN (SELECT id FROM t2 WHERE val = 'xenon')  # union_all.sqltest
+CREATE TABLE temp (t1 INTEGER)  # update.sqltest
+INSERT INTO temp VALUES (1)  # update.sqltest
+SELECT * FROM temp  # update.sqltest
+UPDATE temp SET t1 = 2  # update.sqltest
+INSERT INTO temp VALUES (1),(2.0),('3'),('4.0')  # update.sqltest
+CREATE TABLE temp (a,b,c)  # update.sqltest
+INSERT INTO temp VALUES (1,2,33)  # update.sqltest
+INSERT INTO temp VALUES (1,22,33)  # update.sqltest
+UPDATE temp SET a = 6 WHERE b = 2  # update.sqltest
+INSERT INTO temp VALUES (6,22,33)  # update.sqltest
+SELECT b FROM temp WHERE a = 6  # update.sqltest
+UPDATE temp SET b = 100000 WHERE a = 6  # update.sqltest
+INSERT INTO temp VALUES (1,22,33),(1,22,33),(1,22,33),(1,22,33),(1,22,33),(1,22,33),(1,22,33),(1,22,33)  # update.sqltest
+SELECT COUNT(*) FROM temp WHERE a = 1234234234234234  # update.sqltest
+UPDATE temp SET a = 1234234234234234  # update.sqltest
+INSERT INTO temp VALUES (randomblob(1024), 1, 2)  # update.sqltest
+UPDATE temp SET a = 'a'  # update.sqltest
+INSERT INTO temp VALUES (3, 4, 5)  # update.sqltest
+INSERT INTO temp VALUES (NULL, 1, 2)  # update.sqltest
+UPDATE temp SET a = 10 WHERE a IS NULL  # update.sqltest
+CREATE TABLE temp (a,b NOT NULL,c)  # update.sqltest
+INSERT INTO temp VALUES (1, 2, 3)  # update.sqltest
+UPDATE temp SET b = 999  # update.sqltest
+UPDATE temp SET b = NULL  # update.sqltest
+CREATE TABLE temp (a NOT NULL, b NOT NULL, c NOT NULL)  # update.sqltest
+UPDATE temp SET a = NULL, b = NULL, c = NULL  # update.sqltest
+CREATE TABLE temp (a)  # update.sqltest
+INSERT INTO temp VALUES ('2')  # update.sqltest
+INSERT INTO temp VALUES (3.0)  # update.sqltest
+INSERT INTO temp VALUES (X'01')  # update.sqltest
+UPDATE temp SET a = 'updated'  # update.sqltest
+CREATE TABLE temp (a, b)  # update.sqltest
+INSERT INTO temp VALUES (1, 10)  # update.sqltest
+INSERT INTO temp VALUES (2, 20)  # update.sqltest
+INSERT INTO temp VALUES (3, 30)  # update.sqltest
+UPDATE temp SET a = b * 3 / 2  # update.sqltest
+UPDATE temp SET a = b WHERE a = 1  # update.sqltest
+CREATE TABLE temp (a, b, c)  # update.sqltest
+INSERT INTO temp VALUES (4, 5, 6)  # update.sqltest
+UPDATE temp SET a = b  # update.sqltest
+INSERT INTO temp VALUES ('short')  # update.sqltest
+UPDATE temp SET a = 'this is a very large text field that exceeds the default cell size and should trigger overflow handling in the btree implementation'  # update.sqltest
+INSERT INTO temp VALUES (2, NULL)  # update.sqltest
+INSERT INTO temp VALUES (3, 4)  # update.sqltest
+INSERT INTO temp VALUES (NULL, 1)  # update.sqltest
+UPDATE temp SET a = 99 WHERE b IS NULL  # update.sqltest
+UPDATE temp SET a = NULL WHERE b = 10  # update.sqltest
+INSERT INTO temp VALUES (randomblob(100), 1)  # update.sqltest
+SELECT length(a) FROM temp  # update.sqltest
+UPDATE temp SET a = randomblob(200)  # update.sqltest
+UPDATE temp SET a = 10, b = 20, c = 30  # update.sqltest
+UPDATE temp SET a = 10, b = 20, c = 30 WHERE 1  # update.sqltest
+INSERT INTO t VALUES (randomblob(4096))  # update.sqltest
+UPDATE t SET x = randomblob(4096) WHERE rowid = 1  # update.sqltest
+-- uses tx index SELECT y FROM t  # update.sqltest
+-- uses ty index  # update.sqltest
+-- uses ty index UPDATE t SET x=2, y=2  # update.sqltest
+CREATE INDEX tx ON t (x)  # update.sqltest
+CREATE UNIQUE INDEX tyu ON t (y)  # update.sqltest
+SELECT x FROM t  # update.sqltest
+CREATE INDEX i ON t(json_extract(j, '$.x'))  # update.sqltest
+CREATE TABLE t(id INT PRIMARY KEY, j TEXT)  # update.sqltest
+INSERT INTO t VALUES (1, '{"x":1}'), (2, '{"x":1}'), (3, '{"x":1}'), (4, '{"x":2}')  # update.sqltest
+SELECT id, json_extract(j, '$.x') FROM t ORDER BY id  # update.sqltest
+UPDATE t SET j = '{"x":99}' WHERE json_extract(j, '$.x') = 1  # update.sqltest
+UPDATE t AS x SET j = '{"x":99}' WHERE json_extract(x.j, '$.x') = 1  # update.sqltest
+CREATE INDEX idx_b ON t (b)  # update.sqltest
+INSERT INTO t VALUES (1, 'foo')  # update.sqltest
+SELECT a FROM t WHERE b = 'bar'  # update.sqltest
+SELECT a FROM t WHERE b = 'foo'  # update.sqltest
+UPDATE t SET a = 2, b = 'bar'  # update.sqltest
+CREATE TABLE t (a INTEGER)  # update.sqltest
+INSERT INTO t VALUES (1), ('hi')  # update.sqltest
+SELECT * from t  # update.sqltest
+UPDATE t SET a = X'6C6F76656C795F7265766F6C74' WHERE ~ 'gorgeous_thropy' OR NOT -3830873834.233324  # update.sqltest
+CREATE TABLE eye (study REAL, spring BLOB, save TEXT, thank REAL, election INTEGER, PRIMARY KEY (election))  # update.sqltest
+INSERT INTO eye VALUES (183559032.521585, x'6625d092', 'Trial six should.', 2606132742.43174, 2817)  # update.sqltest
+INSERT INTO eye VALUES (78255586.9204539, x'651061e8', 'World perhaps.', -5815764.49018679, 1917)  # update.sqltest
+UPDATE eye SET election = 6150  # update.sqltest
+INSERT INTO eye VALUES (-572332773760.924, x'd7a4d9fb', 'Money catch expect.', -271065488.756746, 4667)  # update.sqltest
+INSERT INTO eye VALUES (-908148213048.983, x'6d812051', 'Possible able.', 101.171781837336, 4100)  # update.sqltest
+INSERT INTO eye VALUES (53.3274327094467, x'f574c507', 'Senior wish degree.', -423.432750526747, 2650)  # update.sqltest
+UPDATE eye SET election = 6150 WHERE election != 1917  # update.sqltest
+UPDATE eye SET election = 6150 WHERE election > 1000 AND study > 1  # update.sqltest
+CREATE TABLE t (a PRIMARY KEY INTEGER, b UNIQUE)  # update.sqltest
+INSERT INTO t(b) VALUES (100), (200), (300)  # update.sqltest
+UPDATE t SET a = 1  # update.sqltest
+UPDATE t SET b = 2  # update.sqltest
+CREATE TABLE t (x INTEGER PRIMARY KEY)  # update.sqltest
+UPDATE t SET x = 2 WHERE x = 1  # update.sqltest
+CREATE TABLE t0 (c0 INT)  # update.sqltest
+UPDATE t0 SET c0 = 1, c0 = c1  # update.sqltest
+INSERT INTO test (id, name, value) VALUES (1, 'test', 10.5)  # update.sqltest
+UPDATE test SET value = 20.5 WHERE id = 1 RETURNING id  # update.sqltest
+UPDATE test SET value = 20.5 WHERE id = 1 RETURNING id, name, value  # update.sqltest
+UPDATE test SET value = 20.5 WHERE id = 1 RETURNING *  # update.sqltest
+INSERT INTO test (id, value) VALUES (1, 10)  # update.sqltest
+UPDATE test SET value = 20 WHERE id = 1 RETURNING 42  # update.sqltest
+UPDATE test SET value = 20 WHERE id = 1 RETURNING 2 * value  # update.sqltest
+INSERT INTO test (id, x, y) VALUES (1, 5, 3)  # update.sqltest
+UPDATE test SET x = 8 WHERE id = 1 RETURNING x + y * 2  # update.sqltest
+INSERT INTO test (id, name) VALUES (1, 'hello')  # update.sqltest
+UPDATE test SET name = 'world' WHERE id = 1 RETURNING upper(name)  # update.sqltest
+INSERT INTO test (id, name, value) VALUES (1, 'test', 10)  # update.sqltest
+UPDATE test SET name = 'updated', value = 30 WHERE id = 1 RETURNING id, upper(name), value * 2  # update.sqltest
+INSERT INTO test (id, name) VALUES (1, 'first'), (2, 'second')  # update.sqltest
+UPDATE test SET name = 'updated' RETURNING id, name  # update.sqltest
+CREATE TABLE test (id INTEGER, name TEXT, active INTEGER)  # update.sqltest
+INSERT INTO test (id, name, active) VALUES (1, 'first', 1), (2, 'second', 0), (3, 'third', 1)  # update.sqltest
+UPDATE test SET name = 'updated' WHERE active = 1 RETURNING id, name  # update.sqltest
+CREATE TABLE test (id INTEGER, counter INTEGER)  # update.sqltest
+INSERT INTO test (id, counter) VALUES (1, 5)  # update.sqltest
+UPDATE test SET counter = counter + 10 WHERE id = 1 RETURNING id, counter  # update.sqltest
+UPDATE test SET name = NULL, value = NULL WHERE id = 1 RETURNING id, name, value  # update.sqltest
+INSERT INTO test (id, name) VALUES (1, 'test')  # update.sqltest
+UPDATE test SET (id, name) = (2, 'mordor') RETURNING id, name  # update.sqltest
+UPDATE test SET (id, name) = (2)  # update.sqltest
+UPDATE test SET (name, name) = ('mordor', 'shire') RETURNING id, name  # update.sqltest
+CREATE TABLE src(id INTEGER, new_name TEXT, new_value INTEGER)  # update.sqltest
+CREATE TABLE target(id INTEGER PRIMARY KEY, name TEXT, value INTEGER)  # update.sqltest
+INSERT INTO src VALUES (1, 'new', 10), (2, 'newer', 20)  # update.sqltest
+INSERT INTO target VALUES (1, 'old', 1), (2, 'older', 2)  # update.sqltest
+SELECT id, name, value FROM target ORDER BY id  # update.sqltest
+UPDATE target SET (name, value) = ( SELECT src.new_name, src.new_value FROM src WHERE src.id = target.id )  # update.sqltest
+CREATE TABLE src(new_name TEXT, new_value INTEGER)  # update.sqltest
+INSERT INTO src VALUES ('new', 10)  # update.sqltest
+INSERT INTO target VALUES (1, 'old', 1)  # update.sqltest
+SELECT id, name, value FROM target  # update.sqltest
+UPDATE target SET (name, value) = (SELECT * FROM src)  # update.sqltest
+CREATE TABLE t(id INTEGER PRIMARY KEY, a INTEGER, b INTEGER)  # update.sqltest
+INSERT INTO t VALUES (1, 0, 0)  # update.sqltest
+SELECT a = b, a IS NOT NULL, b IS NOT NULL FROM t  # update.sqltest
+UPDATE t SET (a, b) = ( SELECT x, x FROM (SELECT abs(random()) AS x) )  # update.sqltest
+CREATE TABLE src(new_name TEXT, new_value INTEGER, ignored INTEGER)  # update.sqltest
+INSERT INTO src VALUES ('new', 10, 99)  # update.sqltest
+-- massage optimizer into using b and c indexes respectively SELECT * FROM t WHERE b > 0  # update.sqltest
+CREATE TABLE t (a INTEGER PRIMARY KEY, b UNIQUE, c UNIQUE)  # update.sqltest
+INSERT INTO t VALUES (1,1,1)  # update.sqltest
+SELECT * FROM t WHERE c > 0  # update.sqltest
+UPDATE t SET a = 2, b = 3  # update.sqltest
+CREATE INDEX t_a ON t(a)  # update.sqltest
+CREATE TABLE t(id INTEGER PRIMARY KEY, a INTEGER, b INTEGER, c INTEGER)  # update.sqltest
+CREATE TRIGGER trg BEFORE UPDATE ON t BEGIN SELECT 1  # update.sqltest
+INSERT INTO t VALUES (1, 1, 10, 100), (2, 2, 20, 200), (3, 3, 30, 300)  # update.sqltest
+UPDATE t SET b = b + 1 WHERE a = 2  # update.sqltest
+INSERT INTO test (name) VALUES ('test')  # update.sqltest
+SELECT rowid, name FROM test  # update.sqltest
+UPDATE test SET rowid = 5  # update.sqltest
+INSERT INTO t VALUES (0)  # update.sqltest
+INSERT INTO t VALUES (5)  # update.sqltest
+UPDATE t AS tt SET a = 1 WHERE tt.a = 0  # update.sqltest
+CREATE INDEX idx_a ON t(a)  # update.sqltest
+CREATE TABLE t (a INTEGER, b INTEGER)  # update.sqltest
+UPDATE t SET b = 100 WHERE a = 2  # update.sqltest
+UPDATE t SET a = 5 WHERE a = 2  # update.sqltest
+CREATE TABLE t (a INTEGER, b INTEGER, c INTEGER)  # update.sqltest
+INSERT INTO t VALUES (1, 10, 100), (2, 20, 200), (3, 30, 300)  # update.sqltest
+UPDATE t SET a = 5, b = 50, c = 500 WHERE a = 2  # update.sqltest
+UPDATE t SET a = 5, b = 50 WHERE c = 200  # update.sqltest
+UPDATE t SET a = a + 10  # update.sqltest
+INSERT INTO t VALUES (1, 10), (2, 20), (3, 30), (4, 40), (5, 50)  # update.sqltest
+UPDATE t SET b = 999 WHERE a >= 2 AND a <= 4  # update.sqltest
+UPDATE t SET a = a + 100 WHERE a >= 2 AND a < 4  # update.sqltest
+INSERT INTO t VALUES (1, 10, 100), (2, 20, 200), (3, 30, 300), (4, 40, 400), (5, 50, 500)  # update.sqltest
+UPDATE t SET a = a * 10, b = b * 2 WHERE a > 1 AND a < 5  # update.sqltest
+INSERT INTO t VALUES (1, 10, 100), (2, 20, 200), (3, 30, 300), (4, 40, 400)  # update.sqltest
+UPDATE t SET a = a + 10, b = b + 100 WHERE a BETWEEN 2 AND 3  # update.sqltest
+INSERT INTO t VALUES (-9223372036854775808)  # update.sqltest
+UPDATE t SET a = a - 1  # update.sqltest
+INSERT INTO t VALUES (9223372036854775807)  # update.sqltest
+UPDATE t SET a = a + 1  # update.sqltest
+INSERT INTO t1 VALUES (1, 'a'), (2, 'b'), (3, 'c'), (4, 'd')  # update.sqltest
+INSERT INTO t2 VALUES (1), (2), (NULL)  # update.sqltest
+UPDATE t1 SET val = 'updated' WHERE id IN (SELECT ref_id FROM t2 WHERE ref_id IS NOT NULL)  # update.sqltest
+UPDATE t1 SET val = 'updated' WHERE id NOT IN (SELECT ref_id FROM t2 WHERE ref_id IS NOT NULL)  # update.sqltest
+UPDATE t1 SET val = 'updated' WHERE id IN (SELECT ref_id FROM t2)  # update.sqltest
+UPDATE t1 SET val = 'updated' WHERE id NOT IN (SELECT ref_id FROM t2)  # update.sqltest
+UPDATE orders SET status = 'has_items' WHERE EXISTS (SELECT 1 FROM order_items WHERE order_items.order_id = orders.id)  # update.sqltest
+CREATE TABLE t(id INTEGER PRIMARY KEY, v INT)  # update.sqltest
+INSERT INTO t VALUES (1,1),(2,2),(3,3),(4,4),(5,5)  # update.sqltest
+UPDATE t SET v = v + 10 WHERE EXISTS ( SELECT 1 FROM t AS t2 WHERE t2.id = t.id - 1 AND t2.v < 3 )  # update.sqltest
+UPDATE t SET v = v + 10 WHERE id IN (SELECT id + 1 FROM t WHERE v < 3)  # update.sqltest
+UPDATE t SET v = v + 10 WHERE id NOT IN (SELECT id FROM t WHERE v >= 3)  # update.sqltest
+UPDATE t SET v = v + 10 WHERE NOT EXISTS ( SELECT 1 FROM t AS t2 WHERE t2.id = t.id - 1 AND t2.v < 3 )  # update.sqltest
+UPDATE t SET v = v + 10 WHERE v < (SELECT MAX(v) FROM t)  # update.sqltest
+UPDATE t SET v = v + 10 WHERE (id, v) = (SELECT id, v FROM t WHERE v = 2)  # update.sqltest
+UPDATE orders SET status = 'empty' WHERE NOT EXISTS (SELECT 1 FROM order_items WHERE order_items.order_id = orders.id)  # update.sqltest
+CREATE TABLE employees (id INTEGER PRIMARY KEY, name TEXT, department_id INTEGER, bonus INTEGER)  # update.sqltest
+INSERT INTO employees VALUES (1, 'Alice', 1, 0), (2, 'Bob', 2, 0), (3, 'Charlie', 1, 0)  # update.sqltest
+SELECT id, name, bonus FROM employees ORDER BY id  # update.sqltest
+UPDATE employees SET bonus = 1000 WHERE department_id = (SELECT id FROM departments WHERE name = 'Sales')  # update.sqltest
+CREATE TABLE t1 (id INTEGER PRIMARY KEY, val INTEGER, status TEXT)  # update.sqltest
+CREATE TABLE t2 (threshold INTEGER)  # update.sqltest
+INSERT INTO t1 VALUES (1, 10, 'low'), (2, 20, 'low'), (3, 30, 'low'), (4, 40, 'low')  # update.sqltest
+SELECT id, val, status FROM t1 ORDER BY id  # update.sqltest
+UPDATE t1 SET status = 'high' WHERE val > (SELECT threshold FROM t2)  # update.sqltest
+INSERT INTO t1 VALUES (1, 10, 'normal'), (2, 20, 'normal'), (3, 30, 'normal'), (4, 40, 'normal')  # update.sqltest
+UPDATE t1 SET status = 'below' WHERE val < (SELECT threshold FROM t2)  # update.sqltest
+CREATE TABLE items (id INTEGER PRIMARY KEY, score INTEGER, rating TEXT)  # update.sqltest
+INSERT INTO items VALUES (1, 10, 'unknown'), (2, 20, 'unknown'), (3, 30, 'unknown'), (4, 40, 'unknown'), (5, 50, 'unknown')  # update.sqltest
+SELECT id, score, rating FROM items ORDER BY id  # update.sqltest
+UPDATE items SET rating = 'above_avg' WHERE score >= (SELECT AVG(score) FROM items)  # update.sqltest
+UPDATE t1 SET val = 'updated' WHERE EXISTS (SELECT 1 FROM t2 WHERE t2.ref_id = t1.id)  # update.sqltest
+CREATE TABLE t(id INTEGER PRIMARY KEY, u INTEGER)  # update.sqltest
+CREATE UNIQUE INDEX t_u ON t(u)  # update.sqltest
+INSERT INTO t VALUES(1, 111)  # update.sqltest
+INSERT INTO t VALUES(1000, 222)  # update.sqltest
+INSERT OR IGNORE INTO t(id, u) VALUES(2000, 222)  # update.sqltest
+SELECT count(*) FROM t WHERE u = 222  # update.sqltest
+SELECT id,u FROM t ORDER BY id  # update.sqltest
+UPDATE OR IGNORE t SET id = 2 WHERE id = 1  # update.sqltest
+CREATE TABLE t1(id INTEGER PRIMARY KEY, val INTEGER)  # update.sqltest
+CREATE TABLE t2(n INTEGER)  # update.sqltest
+INSERT INTO t1 VALUES(1, 10), (2, 20), (3, 30)  # update.sqltest
+INSERT INTO t2 VALUES(0)  # update.sqltest
+UPDATE t2 SET n = (SELECT max(val) FROM t1)  # update.sqltest
+CREATE TABLE categories(id INTEGER PRIMARY KEY, name TEXT, item_count INTEGER)  # update.sqltest
+CREATE TABLE items(id INTEGER PRIMARY KEY, name TEXT, category_id INTEGER)  # update.sqltest
+INSERT INTO categories VALUES(1, 'cat1', 0), (2, 'cat2', 0)  # update.sqltest
+INSERT INTO items VALUES(1, 'a', 1), (2, 'b', 1), (3, 'c', 2)  # update.sqltest
+SELECT id, item_count FROM categories ORDER BY id  # update.sqltest
+UPDATE categories SET item_count = (SELECT count(*) FROM items WHERE items.category_id = categories.id)  # update.sqltest
+CREATE TABLE t(a INT, c INT AS (a) NOT NULL)  # update.sqltest
+CREATE TRIGGER tr BEFORE UPDATE ON t BEGIN SELECT 1  # update.sqltest
+INSERT INTO t(a) VALUES (1)  # update.sqltest
+UPDATE t SET a = NULL  # update.sqltest
+CREATE TABLE t(a INT, b TEXT NOT NULL ON CONFLICT IGNORE)  # update.sqltest
+UPDATE t SET b = NULL  # update.sqltest
+CREATE TABLE t(a INT, b TEXT NOT NULL, c INT AS (a + 1)) STRICT  # update.sqltest
+INSERT INTO t(a, b) VALUES (1, 'x')  # update.sqltest
+UPDATE OR IGNORE t SET a = 'x', b = NULL  # update.sqltest
+CREATE TABLE t(a INT, b TEXT NOT NULL) STRICT  # update.sqltest
+UPDATE t SET a = 'x', b = NULL  # update.sqltest
+UPDATE OR IGNORE t SET a = 5, b = NULL  # update.sqltest
+UPDATE t SET a = 5, b = NULL  # update.sqltest
+CREATE TABLE t(a INT, c INT AS (a) NOT NULL) STRICT  # update.sqltest
+CREATE TABLE t(a INT, b TEXT NOT NULL ON CONFLICT IGNORE, c INT AS (a + 1)) STRICT  # update.sqltest
+CREATE TABLE t(a INT, b TEXT NOT NULL DEFAULT 'd', c INT AS (a + 1)) STRICT  # update.sqltest
+UPDATE OR REPLACE t SET a = 7, b = NULL  # update.sqltest
+CREATE TABLE t(a INT, b INT NOT NULL DEFAULT 'zz', c INT AS (a + 1)) STRICT  # update.sqltest
+INSERT INTO t(a, b) VALUES (1, 2)  # update.sqltest
+UPDATE OR REPLACE t SET b = NULL  # update.sqltest
+CREATE TABLE log(x)  # update.sqltest
+CREATE TRIGGER tr BEFORE UPDATE ON t BEGIN INSERT INTO log VALUES ('fired')  # update.sqltest
+CREATE TABLE t(b TEXT NOT NULL DEFAULT 'd', c TEXT AS (b) NOT NULL) STRICT  # update.sqltest
+INSERT INTO t(b) VALUES ('x')  # update.sqltest
+CREATE TABLE t(b TEXT NOT NULL ON CONFLICT REPLACE DEFAULT 'd', c TEXT AS (b), CHECK (c IS NOT NULL)) STRICT  # update.sqltest
+CREATE TABLE t(b TEXT NOT NULL DEFAULT 'd', c TEXT AS (b) NOT NULL)  # update.sqltest
+INSERT INTO t(id, a) VALUES (1, 1)  # update.sqltest
+UPDATE OR IGNORE t SET id = NULL  # update.sqltest
+CREATE TABLE t(id INT PRIMARY KEY DEFAULT 7, a INT, c INT AS (a)) STRICT  # update.sqltest
+UPDATE OR REPLACE t SET id = NULL  # update.sqltest
+CREATE TABLE t(id INT PRIMARY KEY, a INT) STRICT  # update.sqltest
+UPDATE OR IGNORE t SET id = NULL, a = 'x'  # update.sqltest
+UPDATE t SET id = NULL  # update.sqltest
+CREATE TABLE t (id INTEGER PRIMARY KEY, name)  # upsert.sqltest
+INSERT INTO t VALUES (1,'new') ON CONFLICT DO UPDATE SET name = excluded.name  # upsert.sqltest
+INSERT INTO t VALUES (1,'old')  # upsert.sqltest
+INSERT INTO t VALUES (1,'ignored') ON CONFLICT DO NOTHING  # upsert.sqltest
+INSERT INTO t VALUES (1,'new')  # upsert.sqltest
+CREATE TABLE u (a, b, c)  # upsert.sqltest
+CREATE UNIQUE INDEX u_a ON u(a)  # upsert.sqltest
+INSERT INTO u VALUES (1,10,100)  # upsert.sqltest
+INSERT INTO u VALUES (1,20,200) ON CONFLICT(a) DO UPDATE SET b = excluded.b, c = excluded.c  # upsert.sqltest
+SELECT * FROM u  # upsert.sqltest
+INSERT INTO u VALUES (2,30,300) ON CONFLICT(a) DO NOTHING  # upsert.sqltest
+SELECT * FROM u ORDER BY a  # upsert.sqltest
+CREATE TABLE g (a UNIQUE, b)  # upsert.sqltest
+INSERT INTO g VALUES (1,'x')  # upsert.sqltest
+INSERT INTO g VALUES (1,'y') ON CONFLICT(a) DO UPDATE SET b = excluded.b WHERE b IS NULL  # upsert.sqltest
+SELECT * FROM g  # upsert.sqltest
+INSERT INTO g VALUES (1,NULL)  # upsert.sqltest
+CREATE TABLE s (a UNIQUE, b, c)  # upsert.sqltest
+INSERT INTO s VALUES (1,10,'old')  # upsert.sqltest
+INSERT INTO s VALUES (1,99,'new') ON CONFLICT(a) DO UPDATE SET b = b + 1, c = excluded.c  # upsert.sqltest
+SELECT * FROM s  # upsert.sqltest
+ALTER TABLE t ADD COLUMN score INTEGER DEFAULT 42  # upsert.sqltest
+CREATE TABLE t(id INTEGER PRIMARY KEY, name TEXT)  # upsert.sqltest
+INSERT INTO t VALUES(1, 'alice')  # upsert.sqltest
+INSERT INTO t VALUES(1, 'bob', 0) ON CONFLICT(id) DO UPDATE SET score = score + 1  # upsert.sqltest
+CREATE TABLE m (a UNIQUE, b)  # upsert.sqltest
+INSERT INTO m VALUES (1,'one')  # upsert.sqltest
+INSERT INTO m VALUES (1,'uno'), (2,'dos') ON CONFLICT(a) DO UPDATE SET b = excluded.b  # upsert.sqltest
+SELECT * FROM m ORDER BY a  # upsert.sqltest
+CREATE TABLE s1 (a UNIQUE, b)  # upsert.sqltest
+INSERT INTO s1 SELECT 1,'NEW' ON CONFLICT(a) DO UPDATE SET b = excluded.b  # upsert.sqltest
+INSERT INTO s1 VALUES (1,'old')  # upsert.sqltest
+SELECT * FROM s1  # upsert.sqltest
+CREATE TABLE c (a, b, val)  # upsert.sqltest
+CREATE UNIQUE INDEX c_ab ON c(a,b)  # upsert.sqltest
+INSERT INTO c VALUES (1,1,'x')  # upsert.sqltest
+INSERT INTO c VALUES (1,1,'y') ON CONFLICT(b,a) DO UPDATE SET val = excluded.val  # upsert.sqltest
+SELECT val FROM c WHERE a=1 AND b=1  # upsert.sqltest
+CREATE TABLE nc (name TEXT COLLATE NOCASE UNIQUE, v)  # upsert.sqltest
+INSERT INTO nc VALUES ('Alice', 1)  # upsert.sqltest
+INSERT INTO nc VALUES ('aLiCe', 2) ON CONFLICT(name COLLATE NOCASE) DO UPDATE SET v = excluded.v  # upsert.sqltest
+SELECT * FROM nc  # upsert.sqltest
+CREATE TABLE r (id INTEGER PRIMARY KEY, name)  # upsert.sqltest
+INSERT INTO r VALUES (1,'a')  # upsert.sqltest
+INSERT INTO r VALUES (1,'b') ON CONFLICT DO UPDATE SET name = excluded.name RETURNING id, name  # upsert.sqltest
+CREATE TABLE r2 (id INTEGER PRIMARY KEY, name)  # upsert.sqltest
+INSERT INTO r2 VALUES (2,'c') ON CONFLICT DO UPDATE SET name = excluded.name RETURNING id, name  # upsert.sqltest
+CREATE TABLE r3 (id INTEGER PRIMARY KEY, name)  # upsert.sqltest
+INSERT INTO r3 VALUES (2,'ignored') ON CONFLICT DO NOTHING RETURNING id, name  # upsert.sqltest
+INSERT INTO r3 VALUES (2,'orig')  # upsert.sqltest
+CREATE TABLE r4 (id INTEGER PRIMARY KEY, v)  # upsert.sqltest
+CREATE TABLE r4x (x)  # upsert.sqltest
+INSERT INTO r4 VALUES (1, 1)  # upsert.sqltest
+INSERT INTO r4 VALUES (1, 2) ON CONFLICT DO UPDATE SET v = excluded.v + 1 RETURNING v, (SELECT count(*) FROM r4x), EXISTS (SELECT 1 FROM r4x), v IN (SELECT x FROM r4x), (SELECT x * 10 FROM r4x WHERE x = r4.v)  # upsert.sqltest
+INSERT INTO r4x VALUES (1), (2), (3)  # upsert.sqltest
+CREATE TABLE r5 (id INTEGER PRIMARY KEY, name)  # upsert.sqltest
+CREATE TABLE r5x (x)  # upsert.sqltest
+INSERT INTO r5 VALUES (1, 'a')  # upsert.sqltest
+INSERT INTO r5 VALUES (1, 'b'), (2, 'c') ON CONFLICT DO UPDATE SET name = excluded.name RETURNING id, (SELECT count(*) FROM r5x), (SELECT count(*) FROM r5)  # upsert.sqltest
+INSERT INTO r5x VALUES (1), (2)  # upsert.sqltest
+CREATE TABLE r6 (id INTEGER PRIMARY KEY, name)  # upsert.sqltest
+CREATE TABLE r6log (x)  # upsert.sqltest
+CREATE TRIGGER r6i AFTER INSERT ON r6 BEGIN INSERT INTO r6log VALUES ('i')  # upsert.sqltest
+CREATE TRIGGER r6u AFTER UPDATE ON r6 BEGIN INSERT INTO r6log VALUES ('u')  # upsert.sqltest
+DELETE FROM r6log  # upsert.sqltest
+INSERT INTO r6 VALUES (1, 'a')  # upsert.sqltest
+INSERT INTO r6 VALUES (1, 'b'), (2, 'c') ON CONFLICT DO UPDATE SET name = excluded.name RETURNING id, (SELECT count(*) FROM r6log)  # upsert.sqltest
+CREATE TABLE p (sku TEXT PRIMARY KEY, qty, price)  # upsert.sqltest
+CREATE TABLE prices (sku, price)  # upsert.sqltest
+INSERT INTO p VALUES ('a', 0, 0) ON CONFLICT(sku) DO UPDATE SET price = (SELECT max(price) FROM prices) + 1  # upsert.sqltest
+INSERT INTO p VALUES ('a', 1, 0)  # upsert.sqltest
+INSERT INTO p(sku, qty) VALUES ('a', 2) ON CONFLICT(sku) DO UPDATE SET qty = qty + excluded.qty, price = (SELECT price FROM prices WHERE prices.sku = excluded.sku)  # upsert.sqltest
+INSERT INTO prices VALUES ('a', 9), ('b', 4)  # upsert.sqltest
+SELECT * FROM p  # upsert.sqltest
+CREATE TABLE s1 (id INTEGER PRIMARY KEY, c)  # upsert.sqltest
+INSERT INTO s1 VALUES (1, 0), (2, 0)  # upsert.sqltest
+INSERT INTO s1 VALUES (3, 0), (1, 0), (4, 0), (2, 0) ON CONFLICT(id) DO UPDATE SET c = (SELECT count(*) FROM s1)  # upsert.sqltest
+CREATE TABLE s2 (id INTEGER PRIMARY KEY, c, d)  # upsert.sqltest
+CREATE TABLE s2x (x)  # upsert.sqltest
+INSERT INTO s2 VALUES (1, 0, 0), (2, 0, 0)  # upsert.sqltest
+INSERT INTO s2 VALUES (1, 5, 0), (2, 105, 0) ON CONFLICT(id) DO UPDATE SET c = (SELECT (SELECT excluded.c) + 100), d = (SELECT count(*) FROM s2x WHERE x > s2.id)  # upsert.sqltest
+INSERT INTO s2x VALUES (1), (2), (5)  # upsert.sqltest
+SELECT * FROM s2  # upsert.sqltest
+CREATE TABLE s3 (id INTEGER PRIMARY KEY, c)  # upsert.sqltest
+INSERT INTO s3 VALUES (1, 0), (2, 0)  # upsert.sqltest
+INSERT INTO s3 VALUES (3, 0), (1, 100), (4, 0), (2, 200) ON CONFLICT(id) DO UPDATE SET c = (SELECT excluded.c + (SELECT count(*) FROM s3))  # upsert.sqltest
+SELECT * FROM s3  # upsert.sqltest
+CREATE TABLE ta (id INTEGER PRIMARY KEY, c)  # upsert.sqltest
+INSERT INTO ta AS a VALUES (1, 5) ON CONFLICT(id) DO UPDATE SET c = (SELECT a.c + a.rowid + excluded.rowid * 100)  # upsert.sqltest
+INSERT INTO ta VALUES (1, 10)  # upsert.sqltest
+SELECT * FROM ta  # upsert.sqltest
+CREATE TABLE o (c)  # upsert.sqltest
+CREATE TABLE te (id INTEGER PRIMARY KEY, c)  # upsert.sqltest
+INSERT INTO o VALUES (77)  # upsert.sqltest
+INSERT INTO te VALUES (1, 0)  # upsert.sqltest
+INSERT INTO te VALUES (1, 5) ON CONFLICT(id) DO UPDATE SET c = (SELECT excluded.c FROM o AS excluded) + excluded.c  # upsert.sqltest
+SELECT * FROM te  # upsert.sqltest
+CREATE TABLE tc (id INTEGER PRIMARY KEY, c)  # upsert.sqltest
+INSERT INTO tc VALUES (1, 0)  # upsert.sqltest
+SELECT * FROM tc  # upsert.sqltest
+WITH k AS (SELECT 42 AS v) INSERT INTO tc VALUES (1, 5) ON CONFLICT(id) DO UPDATE SET c = (SELECT v FROM k)  # upsert.sqltest
+CREATE TABLE ct (id INTEGER PRIMARY KEY, v dbl, w INT, x INT) STRICT  # upsert.sqltest
+CREATE TYPE dbl BASE integer DECODE value * 2  # upsert.sqltest
+INSERT INTO ct VALUES (1, 5, 0, 0)  # upsert.sqltest
+INSERT INTO ct VALUES (1, 7, 0, 0) ON CONFLICT(id) DO UPDATE SET w = (SELECT CAST(ct.v AS INTEGER) + CAST(excluded.v AS INTEGER)), x = CAST(ct.v AS INTEGER) + CAST(excluded.v AS INTEGER)  # upsert.sqltest
+SELECT w, x FROM ct  # upsert.sqltest
+CREATE TABLE rv (id INTEGER PRIMARY KEY, c)  # upsert.sqltest
+CREATE TABLE rvx (x)  # upsert.sqltest
+INSERT INTO rv VALUES (1, 'a')  # upsert.sqltest
+INSERT INTO rv VALUES (1, 'q') ON CONFLICT(id) DO UPDATE SET (id, c) = (SELECT 10, max(x) FROM rvx)  # upsert.sqltest
+INSERT INTO rvx VALUES (1), (2), (5)  # upsert.sqltest
+SELECT * FROM rv  # upsert.sqltest
+CREATE TABLE w1 (id INTEGER PRIMARY KEY, c)  # upsert.sqltest
+CREATE TABLE w1x (x)  # upsert.sqltest
+INSERT INTO w1 VALUES (1, 'a'), (2, 'b'), (3, 'c'), (4, 'd')  # upsert.sqltest
+INSERT INTO w1 VALUES (1, 'z') ON CONFLICT(id) DO UPDATE SET c = excluded.c WHERE (SELECT max(x) FROM w1x) > 3  # upsert.sqltest
+INSERT INTO w1 VALUES (2, 5), (3, 6) ON CONFLICT(id) DO UPDATE SET c = 'e' WHERE EXISTS (SELECT 1 FROM w1x WHERE x = excluded.c)  # upsert.sqltest
+INSERT INTO w1 VALUES (4, 2) ON CONFLICT(id) DO UPDATE SET c = 'i' WHERE excluded.c IN (SELECT x FROM w1x)  # upsert.sqltest
+INSERT INTO w1x VALUES (1), (2), (5)  # upsert.sqltest
+SELECT * FROM w1  # upsert.sqltest
+CREATE TABLE w2 (id INTEGER PRIMARY KEY, c)  # upsert.sqltest
+INSERT INTO w2 VALUES (1, 0), (2, 0)  # upsert.sqltest
+INSERT INTO w2 VALUES (1, 0), (2, 0) ON CONFLICT(id) DO UPDATE SET c = c + 1 WHERE (SELECT count(*) FROM w2 WHERE c > 0) < 1  # upsert.sqltest
+SELECT * FROM w2  # upsert.sqltest
+CREATE TABLE tg (id INTEGER PRIMARY KEY, c)  # upsert.sqltest
+CREATE TABLE tglog (k)  # upsert.sqltest
+CREATE TABLE tgx (x)  # upsert.sqltest
+CREATE TRIGGER tglog_ai AFTER INSERT ON tglog BEGIN INSERT INTO tg VALUES (new.k, 'q') ON CONFLICT(id) DO UPDATE SET c = (SELECT max(x) FROM tgx WHERE x <= new.k) WHERE EXISTS (SELECT 1 FROM tgx WHERE x = new.k)  # upsert.sqltest
+INSERT INTO tg VALUES (1, 'a'), (2, 'b')  # upsert.sqltest
+INSERT INTO tglog VALUES (7), (1), (2)  # upsert.sqltest
+INSERT INTO tgx VALUES (1), (2), (5)  # upsert.sqltest
+SELECT * FROM tg  # upsert.sqltest
+CREATE TABLE rid (id INTEGER PRIMARY KEY, name)  # upsert.sqltest
+INSERT INTO rid VALUES (5,'bar') ON CONFLICT DO UPDATE SET name = printf('id=%d', rowid)  # upsert.sqltest
+INSERT INTO rid VALUES (5,'foo')  # upsert.sqltest
+SELECT * FROM rid  # upsert.sqltest
+CREATE TABLE nn (a UNIQUE, b NOT NULL)  # upsert.sqltest
+INSERT INTO nn VALUES (1,'x')  # upsert.sqltest
+INSERT INTO nn VALUES (1,'y') ON CONFLICT(a) DO UPDATE SET b = NULL  # upsert.sqltest
+CREATE TABLE idx (a UNIQUE, b UNIQUE)  # upsert.sqltest
+INSERT INTO idx VALUES (1,1)  # upsert.sqltest
+INSERT INTO idx VALUES (1,2) ON CONFLICT(a) DO UPDATE SET b = excluded.b  # upsert.sqltest
+SELECT * FROM idx  # upsert.sqltest
+-- conflict is on b, target is a → error  # upsert.sqltest
+CREATE TABLE tm (a, b UNIQUE)  # upsert.sqltest
+INSERT INTO tm VALUES (1,1)  # upsert.sqltest
+INSERT INTO tm VALUES (2,1) ON CONFLICT(a) DO UPDATE SET a = excluded.a  # upsert.sqltest
+CREATE TABLE pkalias (a INTEGER PRIMARY KEY, b)  # upsert.sqltest
+INSERT INTO pkalias (a,b) VALUES (42,'new') ON CONFLICT DO UPDATE SET b = excluded.b  # upsert.sqltest
+INSERT INTO pkalias VALUES (42,'old')  # upsert.sqltest
+SELECT * FROM pkalias  # upsert.sqltest
+CREATE TABLE rv (a INTEGER PRIMARY KEY, b, c)  # upsert.sqltest
+INSERT INTO rv VALUES (1,'B','C') ON CONFLICT DO UPDATE SET (b,c) = (excluded.b, excluded.c)  # upsert.sqltest
+INSERT INTO rv VALUES (1,'x','y')  # upsert.sqltest
+-- 10 > 5 → yes SELECT * FROM wh  # upsert.sqltest
+-- 3 > 5 → no INSERT INTO wh VALUES (1,10) ON CONFLICT(a) DO UPDATE SET b = excluded.b WHERE excluded.b > b  # upsert.sqltest
+CREATE TABLE wh (a UNIQUE, b)  # upsert.sqltest
+INSERT INTO wh VALUES (1,3) ON CONFLICT(a) DO UPDATE SET b = excluded.b WHERE excluded.b > b  # upsert.sqltest
+INSERT INTO wh VALUES (1,5)  # upsert.sqltest
+CREATE TABLE bad (a UNIQUE, b)  # upsert.sqltest
+INSERT INTO bad VALUES (1,'x')  # upsert.sqltest
+INSERT INTO bad VALUES (1,'y') ON CONFLICT(a) DO UPDATE SET excluded.b = 'z'  # upsert.sqltest
+CREATE TABLE accounts( id INTEGER PRIMARY KEY, owner TEXT, version INTEGER )  # upsert.sqltest
+INSERT INTO accounts(id, owner) VALUES (1, 'b') ON CONFLICT(id) DO UPDATE SET version = accounts.versABS + 1  # upsert.sqltest
+INSERT INTO accounts(id, owner, version) VALUES (1, 'a', 1)  # upsert.sqltest
+CREATE TABLE mix (k UNIQUE, v)  # upsert.sqltest
+INSERT INTO mix VALUES (1,'one')  # upsert.sqltest
+INSERT INTO mix VALUES (1,'uno'), (2,'dos') ON CONFLICT(k) DO UPDATE SET v = excluded.v RETURNING k, v  # upsert.sqltest
+-- no explicit collate on index CREATE UNIQUE INDEX ci_name ON ci(name)  # upsert.sqltest
+CREATE TABLE ci (name TEXT COLLATE NOCASE, v)  # upsert.sqltest
+INSERT INTO ci VALUES ('Alice', 1)  # upsert.sqltest
+INSERT INTO ci VALUES ('aLiCe', 2) ON CONFLICT(name COLLATE NOCASE) DO UPDATE SET v = excluded.v  # upsert.sqltest
+SELECT * FROM ci  # upsert.sqltest
+-- only "a" given → no match → error  # upsert.sqltest
+CREATE TABLE ct (a, b, val)  # upsert.sqltest
+CREATE UNIQUE INDEX ct_ab ON ct(a,b)  # upsert.sqltest
+INSERT INTO ct VALUES (1,1,'x')  # upsert.sqltest
+INSERT INTO ct VALUES (1,1,'y') ON CONFLICT(a) DO UPDATE SET val = excluded.val  # upsert.sqltest
+CREATE TABLE ct (id INTEGER PRIMARY KEY, x UNIQUE, y UNIQUE, z DEFAULT NULL)  # upsert.sqltest
+INSERT INTO ct(id, x, y) VALUES (1, 'x', 'y')  # upsert.sqltest
+INSERT INTO ct(id, x, y) VALUES (2, 'a', 'b')  # upsert.sqltest
+INSERT INTO ct(id, x, y) VALUES (3, '!', '@')  # upsert.sqltest
+INSERT INTO ct(id, x, y) VALUES (4, 'x', 'y1'), (5, 'a1', 'b'), (3, '_', '_') ON CONFLICT(x) DO UPDATE SET x = excluded.x || '-' || x, y = excluded.y || '@' || y, z = 'x' ON CONFLICT(y) DO UPDATE SET x = excluded.x || '+' || x, y = excluded.y || '!' || y, z = 'y' ON CONFLICT DO UPDATE SET x = excluded.x || '#' || x, y = excluded.y || '%' || y, z = 'fallback'  # upsert.sqltest
+SELECT * FROM ct  # upsert.sqltest
+CREATE TABLE qt (a UNIQUE, b)  # upsert.sqltest
+INSERT INTO qt VALUES (1,'new') ON CONFLICT(qt.a) DO UPDATE SET b = excluded.b  # upsert.sqltest
+INSERT INTO qt VALUES (1,'old')  # upsert.sqltest
+SELECT * FROM qt  # upsert.sqltest
+CREATE TABLE it (name, v)  # upsert.sqltest
+CREATE UNIQUE INDEX it_name ON it(name)  # upsert.sqltest
+INSERT INTO it VALUES ('x',1)  # upsert.sqltest
+INSERT INTO it VALUES ('x',2) ON CONFLICT(lower(name)) DO UPDATE SET v = excluded.v  # upsert.sqltest
+CREATE TABLE w3 (a UNIQUE, b)  # upsert.sqltest
+INSERT INTO w3 VALUES (1, 5) ON CONFLICT(a) DO UPDATE SET b = excluded.b WHERE b < excluded.b  # upsert.sqltest
+INSERT INTO w3 VALUES (1, NULL)  # upsert.sqltest
+SELECT * FROM w3  # upsert.sqltest
+CREATE TABLE pw (id INTEGER PRIMARY KEY, name)  # upsert.sqltest
+INSERT INTO pw VALUES (7,'drop') ON CONFLICT DO UPDATE SET name = excluded.name WHERE 0  # upsert.sqltest
+INSERT INTO pw VALUES (7,'keep')  # upsert.sqltest
+SELECT * FROM pw  # upsert.sqltest
+-- 12 >= 10 + 2 → yes SELECT * FROM wc  # upsert.sqltest
+CREATE TABLE wc (a UNIQUE, b)  # upsert.sqltest
+INSERT INTO wc VALUES (1, 10)  # upsert.sqltest
+INSERT INTO wc VALUES (1, 12) ON CONFLICT(a) DO UPDATE SET b = excluded.b WHERE excluded.b >= b + 2  # upsert.sqltest
+CREATE TABLE xe (a UNIQUE, v)  # upsert.sqltest
+INSERT INTO xe VALUES (1, 'nope') ON CONFLICT(a) DO UPDATE SET v = excluded.not_a_column  # upsert.sqltest
+INSERT INTO xe VALUES (1, 'ok')  # upsert.sqltest
+CREATE TABLE uk (a UNIQUE, b)  # upsert.sqltest
+INSERT INTO uk VALUES (1,'new') ON CONFLICT(a) DO UPDATE SET a = 2, b = excluded.b  # upsert.sqltest
+INSERT INTO uk VALUES (1,'old')  # upsert.sqltest
+SELECT * FROM uk  # upsert.sqltest
+-- no change SELECT * FROM nu  # upsert.sqltest
+CREATE TABLE nu (a UNIQUE, b)  # upsert.sqltest
+INSERT INTO nu VALUES (5,'irrelevant') ON CONFLICT(a) DO UPDATE SET b = b  # upsert.sqltest
+INSERT INTO nu VALUES (5,'same')  # upsert.sqltest
+# would duplicate b=20 from row a=2  # upsert.sqltest
+CREATE TABLE uv (a UNIQUE, b UNIQUE)  # upsert.sqltest
+INSERT INTO uv VALUES (1, 10)  # upsert.sqltest
+INSERT INTO uv VALUES (1, 20) ON CONFLICT(a) DO UPDATE SET b = excluded.b  # upsert.sqltest
+INSERT INTO uv VALUES (2, 20)  # upsert.sqltest
+-- skip the 'zzz' update SELECT * FROM mm ORDER BY k  # upsert.sqltest
+CREATE TABLE mm (k UNIQUE, v)  # upsert.sqltest
+INSERT INTO mm VALUES (1,'one')  # upsert.sqltest
+INSERT INTO mm VALUES (1,'two'), (2,'dos'), (1,'zzz') ON CONFLICT(k) DO UPDATE SET v = excluded.v WHERE excluded.v != 'zzz'  # upsert.sqltest
+CREATE TABLE ou (a, b)  # upsert.sqltest
+CREATE UNIQUE INDEX ou_a ON ou(a)  # upsert.sqltest
+INSERT INTO ou VALUES (3,'x')  # upsert.sqltest
+INSERT INTO ou VALUES (3,'y') ON CONFLICT DO UPDATE SET b = excluded.b  # upsert.sqltest
+SELECT * FROM ou  # upsert.sqltest
+CREATE TABLE dq (a INTEGER UNIQUE, b TEXT)  # upsert.sqltest
+INSERT INTO dq VALUES (1,'new') ON CONFLICT(dq.a) DO UPDATE SET b = dq.b || '-' || excluded.b  # upsert.sqltest
+INSERT INTO dq VALUES (1,'old')  # upsert.sqltest
+SELECT * FROM dq  # upsert.sqltest
+INSERT INTO dq VALUES (1,'new') ON CONFLICT(a) DO UPDATE SET (`a`,`b`) = (`excluded`.`a`, `excluded`.`b`)  # upsert.sqltest
+INSERT INTO dq VALUES (1,'old') ON CONFLICT(a) DO UPDATE SET b = excluded.b WHERE dq.b != excluded.b  # upsert.sqltest
+CREATE TABLE dq (a UNIQUE, b)  # upsert.sqltest
+INSERT INTO dq VALUES (1,'new') ON CONFLICT(main.dq.a) DO UPDATE SET b = excluded.b  # upsert.sqltest
+CREATE TABLE dq (a UNIQUE, b UNIQUE, c UNIQUE, value TEXT)  # upsert.sqltest
+CREATE UNIQUE INDEX dq_ab ON dq(a, b)  # upsert.sqltest
+INSERT INTO dq VALUES ('a1', 'a2', 'a3', 'upd1'), ('b1', 'b1', 'b1', 'upd2'), ('c2', 'c2', 'c2', 'upd3'), ('d3', 'd3', 'd3', 'upd4') ON CONFLICT (a, b) DO UPDATE SET value = excluded.value || '-a' ON CONFLICT (a) DO UPDATE SET value = excluded.value || '-b' ON CONFLICT (b) DO UPDATE SET value = excluded.value || '-c' ON CONFLICT DO UPDATE SET value = excluded.value || '-d'  # upsert.sqltest
+INSERT INTO dq VALUES ('a1', 'a2', 'a3', 'aaa')  # upsert.sqltest
+INSERT INTO dq VALUES ('b1', 'b2', 'b3', 'bbb')  # upsert.sqltest
+INSERT INTO dq VALUES ('c1', 'c2', 'c3', 'ccc')  # upsert.sqltest
+INSERT INTO dq VALUES ('d1', 'd2', 'd3', 'ddd')  # upsert.sqltest
+SELECT phonenumber, validDate FROM phonebook  # upsert.sqltest
+create table phonebook(name text primary key, phonenumber text, validDate date)  # upsert.sqltest
+insert into phonebook values ('Alice','704-111-1111','2018-10-20') on conflict (name) do update set phonenumber=excluded.phonenumber, validDate=excluded.validDate  # upsert.sqltest
+insert into phonebook values ('Alice','704-545-3333','2018-10-10')  # upsert.sqltest
+CREATE TABLE cm (name TEXT, v)  # upsert.sqltest
+CREATE UNIQUE INDEX cm_name_nocase ON cm(name COLLATE NOCASE)  # upsert.sqltest
+INSERT INTO cm VALUES ('Alice', 1)  # upsert.sqltest
+INSERT INTO cm VALUES ('aLiCe', 2) ON CONFLICT(name COLLATE BINARY) DO UPDATE SET v = excluded.v  # upsert.sqltest
+SELECT * FROM co  # upsert.sqltest
+CREATE TABLE cc (name TEXT, city TEXT, val)  # upsert.sqltest
+CREATE UNIQUE INDEX cc_nc ON cc(name COLLATE NOCASE, city)  # upsert.sqltest
+INSERT INTO cc VALUES ('Alice','SF','old')  # upsert.sqltest
+INSERT INTO cc VALUES ('aLiCe','SF','new') ON CONFLICT(city, name COLLATE NOCASE) DO UPDATE SET val = excluded.val  # upsert.sqltest
+SELECT * FROM cc  # upsert.sqltest
+-- Conflict on u1, then update the rowid alias (id) INSERT INTO t VALUES (3,'new_a','ignored_b',10,'ignored_u2') ON CONFLICT(u1) DO UPDATE SET id = excluded.id, a = excluded.a  # upsert.sqltest
+-- Old rowid must be gone. SELECT id FROM t ORDER BY id  # upsert.sqltest
+CREATE TABLE t ( id INTEGER PRIMARY KEY, a TEXT, b TEXT UNIQUE, u1 INTEGER UNIQUE, u2 TEXT UNIQUE )  # upsert.sqltest
+INSERT INTO t VALUES (1,'old_a','old_b',10,'old_u2')  # upsert.sqltest
+INSERT INTO t VALUES (2,'a2','b2',20,'u2b')  # upsert.sqltest
+SELECT id,a,b,u1,u2 FROM t ORDER BY id  # upsert.sqltest
+INSERT INTO t VALUES (3,'new_a','ignored_b',10,'ignored_u2') ON CONFLICT(u1) DO UPDATE SET id = excluded.id, a = excluded.a  # upsert.sqltest
+INSERT INTO t VALUES (4,'x','old_b',30,'u2c')  # upsert.sqltest
+CREATE TABLE t(id INTEGER PRIMARY KEY, k UNIQUE, v)  # upsert.sqltest
+INSERT INTO t VALUES (1, 'a', 1)  # upsert.sqltest
+INSERT INTO t VALUES (2, 'a', 2) ON CONFLICT(k) DO UPDATE SET rowid = 10, v = excluded.v  # upsert.sqltest
+INSERT INTO t VALUES (3, 'a', 3) ON CONFLICT(k) DO UPDATE SET oid = 20  # upsert.sqltest
+INSERT INTO t VALUES (4, 'a', 4) ON CONFLICT(k) DO UPDATE SET _rowid_ = 7  # upsert.sqltest
+CREATE INDEX t_v ON t(v)  # upsert.sqltest
+CREATE TABLE t(k UNIQUE, v)  # upsert.sqltest
+INSERT INTO t VALUES ('a', 1), ('b', 2)  # upsert.sqltest
+INSERT INTO t VALUES ('a', 3) ON CONFLICT(k) DO UPDATE SET rowid = 10, v = excluded.v  # upsert.sqltest
+INSERT INTO t VALUES ('a', 5) ON CONFLICT(k) DO UPDATE SET (_rowid_, v) = (30, 6)  # upsert.sqltest
+INSERT INTO t VALUES ('b', 4) ON CONFLICT(k) DO UPDATE SET oid = oid + 20  # upsert.sqltest
+SELECT rowid, * FROM t ORDER BY rowid  # upsert.sqltest
+SELECT rowid, v FROM t WHERE v > 0 ORDER BY v  # upsert.sqltest
+INSERT INTO t VALUES ('a', 3) ON CONFLICT(k) DO UPDATE SET rowid = 2  # upsert.sqltest
+INSERT INTO t VALUES ('a', 1)  # upsert.sqltest
+INSERT INTO t VALUES ('a', 3) ON CONFLICT(k) DO UPDATE SET rowid = 'x'  # upsert.sqltest
+CREATE TRIGGER ta AFTER UPDATE OF rowid ON t BEGIN INSERT INTO log VALUES ('after ' || old.rowid || '->' || new.rowid)  # upsert.sqltest
+CREATE TRIGGER tb BEFORE UPDATE OF rowid ON t BEGIN INSERT INTO log VALUES ('before ' || old.rowid || '->' || new.rowid)  # upsert.sqltest
+CREATE TRIGGER tv AFTER UPDATE OF v ON t BEGIN INSERT INTO log VALUES ('v changed')  # upsert.sqltest
+INSERT INTO t VALUES ('a', 2) ON CONFLICT(k) DO UPDATE SET rowid = 8  # upsert.sqltest
+SELECT x FROM log ORDER BY rowid  # upsert.sqltest
+CREATE TRIGGER tr AFTER UPDATE OF rowid ON t BEGIN INSERT INTO log VALUES ('rowid ' || old.rowid || '->' || new.rowid)  # upsert.sqltest
+CREATE TRIGGER tr_id AFTER UPDATE OF id ON t BEGIN INSERT INTO log VALUES ('id ' || old.id || '->' || new.id)  # upsert.sqltest
+INSERT INTO t VALUES (2, 'a', 2) ON CONFLICT(k) DO UPDATE SET rowid = 5  # upsert.sqltest
+INSERT INTO t VALUES (3, 'a', 3) ON CONFLICT(k) DO UPDATE SET id = 6  # upsert.sqltest
+INSERT INTO t VALUES (4, 'a', 4) ON CONFLICT(k) DO UPDATE SET oid = 7  # upsert.sqltest
+CREATE TABLE other(id INTEGER PRIMARY KEY, val INTEGER)  # upsert.sqltest
+CREATE TABLE t(id INTEGER PRIMARY KEY, val INTEGER)  # upsert.sqltest
+INSERT INTO t VALUES (1, 20) ON CONFLICT(id) DO UPDATE SET val = other.val  # upsert.sqltest
+INSERT INTO t VALUES (1, 20) ON CONFLICT(id) DO UPDATE SET val = excluded.val WHERE other.val > 0  # upsert.sqltest
+CREATE TABLE t(id INTEGER PRIMARY KEY, val INTEGER CHECK(val BETWEEN 0 AND 100), name TEXT)  # upsert.sqltest
+INSERT INTO t VALUES (1, 200, 'bad') ON CONFLICT(id) DO UPDATE SET val = 70, name = 'fixed'  # upsert.sqltest
+INSERT INTO t VALUES (1, 50, 'one')  # upsert.sqltest
+INSERT INTO t VALUES (1, 60, 'ok') ON CONFLICT(id) DO UPDATE SET val = 200, name = 'bad_update'  # upsert.sqltest
+INSERT INTO t VALUES (1, 60, 'two') ON CONFLICT(id) DO UPDATE SET val = 70, name = 'updated'  # upsert.sqltest
+INSERT INTO t VALUES (1, 60, 'ok') ON CONFLICT(id) DO UPDATE SET val = 70, name = 'updated'  # upsert.sqltest
+CREATE TABLE t(a TEXT UNIQUE, val INTEGER CHECK(val >= 0), tag TEXT)  # upsert.sqltest
+INSERT INTO t VALUES ('key', -5, 'new') ON CONFLICT(a) DO UPDATE SET val = 42, tag = 'updated'  # upsert.sqltest
+INSERT INTO t VALUES ('key', 10, 'orig')  # upsert.sqltest
+CREATE TABLE t(id INTEGER PRIMARY KEY, val INTEGER CHECK(val BETWEEN 0 AND 100))  # upsert.sqltest
+INSERT INTO t VALUES (1, 200) ON CONFLICT(id) DO NOTHING  # upsert.sqltest
+INSERT INTO t VALUES (1, 50)  # upsert.sqltest
+INSERT INTO t VALUES (1, 80, 'two') ON CONFLICT(id) DO UPDATE SET val = excluded.val, name = excluded.name  # upsert.sqltest
+CREATE TABLE t(id INTEGER PRIMARY KEY ON CONFLICT IGNORE, v INT)  # upsert.sqltest
+INSERT INTO t VALUES (1, 200) ON CONFLICT(id) DO UPDATE SET v=excluded.v  # upsert.sqltest
+SELECT id, v FROM t  # upsert.sqltest
+CREATE TABLE t(id INTEGER PRIMARY KEY, k TEXT UNIQUE ON CONFLICT IGNORE, v INT)  # upsert.sqltest
+INSERT INTO t VALUES (1, 'a', 100)  # upsert.sqltest
+INSERT INTO t VALUES (2, 'a', 200) ON CONFLICT(k) DO UPDATE SET v=excluded.v  # upsert.sqltest
+SELECT id, k, v FROM t  # upsert.sqltest
+CREATE TABLE child(id INTEGER PRIMARY KEY ON CONFLICT IGNORE, pid INT, FOREIGN KEY(pid) REFERENCES parent(id) DEFERRABLE INITIALLY DEFERRED)  # upsert.sqltest
+CREATE TABLE parent(id INTEGER PRIMARY KEY)  # upsert.sqltest
+INSERT INTO child VALUES (1, 1)  # upsert.sqltest
+INSERT INTO child VALUES (1, 999) ON CONFLICT(id) DO UPDATE SET pid=excluded.pid  # upsert.sqltest
+CREATE INDEX idx_x ON t(x)  # upsert.sqltest
+CREATE TABLE t(id INTEGER PRIMARY KEY, a INTEGER, x INT)  # upsert.sqltest
+INSERT INTO t VALUES(1,10,100)  # upsert.sqltest
+INSERT INTO t VALUES(2,20,200)  # upsert.sqltest
+INSERT OR FAIL INTO t(id,a,x) VALUES(1,99,999) ON CONFLICT(id) DO UPDATE SET id=2 WHERE a < '2'  # upsert.sqltest
+SELECT id,a,x FROM t ORDER BY id  # upsert.sqltest
+CREATE TABLE t(id INTEGER PRIMARY KEY, a TEXT COLLATE NOCASE, x INT)  # upsert.sqltest
+INSERT INTO t VALUES(1,'A',100)  # upsert.sqltest
+INSERT INTO t VALUES(2,'B',200)  # upsert.sqltest
+INSERT OR FAIL INTO t(id,a,x) VALUES(1,'Z',999) ON CONFLICT(id) DO UPDATE SET id=2 WHERE a != 'a'  # upsert.sqltest
+INSERT INTO t VALUES(1,0,0) ON CONFLICT(id) DO UPDATE SET x = (a < '2')  # upsert.sqltest
+SELECT id,a,x FROM t  # upsert.sqltest
+INSERT INTO t VALUES(1,'z',0) ON CONFLICT(id) DO UPDATE SET x = (a = 'a')  # upsert.sqltest
+CREATE TABLE t_upnulls(a UNIQUE)  # upsert.sqltest
+INSERT INTO t_upnulls VALUES (1) ON CONFLICT (a NULLS FIRST) DO NOTHING  # upsert.sqltest
+CREATE INDEX i ON t(c)  # upsert.sqltest
+CREATE TABLE t(a INTEGER PRIMARY KEY, c INTEGER)  # upsert.sqltest
+CREATE TRIGGER tg BEFORE UPDATE ON t BEGIN UPDATE t SET c=c+1 WHERE a=NEW.a  # upsert.sqltest
+DELETE FROM t WHERE a=1  # upsert.sqltest
+INSERT INTO t VALUES(1,1)  # upsert.sqltest
+INSERT INTO t VALUES(1,9) ON CONFLICT(a) DO UPDATE SET c=c+5  # upsert.sqltest
+SELECT count(*) FROM t WHERE c>0  # upsert.sqltest
+SELECT count(*), group_concat(c) FROM (SELECT c FROM t WHERE c>0 ORDER BY c)  # upsert.sqltest
+-- The trigger changes c, which is not in the SET list. The final row -- must keep the trigger's c value; only b gets the SET value. CREATE TABLE t(a INTEGER PRIMARY KEY, b INTEGER, c INTEGER); CREATE INDEX i ON t(c); INSERT INTO t VALUES(1,1,1); CREATE TRIGGER tg BEFORE UPDATE ON t BEGIN UPDATE t SET c=c+10 WHERE a=NEW.a; END; INSERT INTO t VALUES(1,9,9) ON CONFLICT(a) DO UPDATE SET b=b+5; SELECT a, b, c FROM t; SELECT c FROM t WHERE c>0 ORDER BY c; PRAGMA integrity_check;  # upsert.sqltest
+CREATE TABLE t(a, b INTEGER PRIMARY KEY)  # upsert.sqltest
+CREATE TABLE u(a)  # upsert.sqltest
+CREATE TRIGGER w BEFORE UPDATE ON u BEGIN INSERT INTO gone VALUES (1)  # upsert.sqltest
+INSERT INTO t(a) SELECT 3 ON CONFLICT DO UPDATE SET a = excluded.nosuch  # upsert.sqltest
+INSERT INTO t(a) VALUES (1) ON CONFLICT DO UPDATE SET nosuch = 1  # upsert.sqltest
+INSERT INTO t(a) VALUES (2) ON CONFLICT(b) DO UPDATE SET nosuch = 1  # upsert.sqltest
+INSERT INTO u VALUES (1) ON CONFLICT DO UPDATE SET a = 2  # upsert.sqltest
+CREATE INDEX i ON t (a)  # upsert.sqltest
+CREATE INDEX j ON u (a)  # upsert.sqltest
+CREATE TABLE t (a INT, b INT)  # upsert.sqltest
+INSERT INTO t VALUES (1, 10) ON CONFLICT DO UPDATE SET nosuch = 1  # upsert.sqltest
+INSERT INTO t(a, b) VALUES (1, 1) ON CONFLICT DO UPDATE SET nosuch = 1  # upsert.sqltest
+CREATE TABLE t(a UNIQUE)  # upsert.sqltest
+INSERT INTO t VALUES (1) ON CONFLICT DO UPDATE SET nosuch = 1  # upsert.sqltest
+CREATE UNIQUE INDEX i ON t (a)  # upsert.sqltest
+CREATE TABLE u(id INTEGER PRIMARY KEY, n INTEGER NOT NULL)  # upsert.sqltest
+INSERT OR IGNORE INTO u VALUES(1,1) ON CONFLICT(id) DO UPDATE SET n=n+1  # upsert.sqltest
+SELECT n FROM u  # upsert.sqltest
+CREATE TABLE u(id INTEGER PRIMARY KEY, b UNIQUE, c UNIQUE, n)  # upsert.sqltest
+INSERT INTO u VALUES(1,1,1,1),(2,2,2,1)  # upsert.sqltest
+INSERT OR IGNORE INTO u VALUES(2,7,7,7) ON CONFLICT(b) DO UPDATE SET n=n+100  # upsert.sqltest
+INSERT OR IGNORE INTO u VALUES(3,1,3,5),(4,4,2,0),(5,5,5,5) ON CONFLICT(c) DO UPDATE SET n=n+100  # upsert.sqltest
+INSERT OR IGNORE INTO u VALUES(6,2,6,6) ON CONFLICT(id) DO UPDATE SET n=n+100  # upsert.sqltest
+SELECT * FROM u ORDER BY id  # upsert.sqltest
+CREATE TABLE u(id INTEGER PRIMARY KEY, n INTEGER NOT NULL CHECK(n < 100))  # upsert.sqltest
+INSERT INTO u VALUES(1,1)  # upsert.sqltest
+INSERT OR IGNORE INTO u VALUES(1,5) ON CONFLICT(id) DO UPDATE SET n=n+1  # upsert.sqltest
+INSERT OR IGNORE INTO u VALUES(1,500) ON CONFLICT(id) DO UPDATE SET n=n+1  # upsert.sqltest
+INSERT OR IGNORE INTO u VALUES(2,NULL) ON CONFLICT(id) DO UPDATE SET n=n+1  # upsert.sqltest
+INSERT OR IGNORE INTO u VALUES(3,500) ON CONFLICT(id) DO UPDATE SET n=n+1  # upsert.sqltest
+CREATE TABLE u(id INTEGER PRIMARY KEY, b UNIQUE ON CONFLICT IGNORE, n)  # upsert.sqltest
+INSERT INTO u VALUES(1,1,1),(2,2,1)  # upsert.sqltest
+INSERT INTO u VALUES(2,5,5) ON CONFLICT(id) DO UPDATE SET n=n+1  # upsert.sqltest
+INSERT INTO u VALUES(3,1,5) ON CONFLICT(id) DO UPDATE SET n=n+1  # upsert.sqltest
+CREATE TABLE u(id INTEGER PRIMARY KEY, a UNIQUE, b UNIQUE, n)  # upsert.sqltest
+INSERT INTO u VALUES(1,1,1,0),(2,2,2,0),(3,3,3,0)  # upsert.sqltest
+INSERT OR REPLACE INTO u VALUES(3,8,8,5) ON CONFLICT(a) DO UPDATE SET n=n+100  # upsert.sqltest
+INSERT OR REPLACE INTO u VALUES(6,7,2,5) ON CONFLICT(a) DO UPDATE SET n=n+100  # upsert.sqltest
+INSERT OR REPLACE INTO u VALUES(9,1,9,5) ON CONFLICT(a) DO UPDATE SET n=n+100  # upsert.sqltest
+CREATE TABLE u(id INTEGER PRIMARY KEY ON CONFLICT REPLACE, a UNIQUE, b UNIQUE ON CONFLICT REPLACE, n)  # upsert.sqltest
+INSERT INTO u VALUES(3,8,8,5) ON CONFLICT(a) DO UPDATE SET n=n+100  # upsert.sqltest
+INSERT INTO u VALUES(6,7,2,5) ON CONFLICT(a) DO UPDATE SET n=n+100  # upsert.sqltest
+INSERT INTO u VALUES(9,1,9,5) ON CONFLICT(a) DO UPDATE SET n=n+100  # upsert.sqltest
+CREATE TABLE u(id INTEGER PRIMARY KEY ON CONFLICT REPLACE, a UNIQUE ON CONFLICT REPLACE, b UNIQUE, n)  # upsert.sqltest
+INSERT INTO u VALUES(1,1,1,0),(2,2,2,0)  # upsert.sqltest
+INSERT INTO u VALUES(1,5,5,5) ON CONFLICT(id) DO UPDATE SET n=n+100  # upsert.sqltest
+INSERT INTO u VALUES(7,2,7,5) ON CONFLICT(a) DO UPDATE SET n=n+10  # upsert.sqltest
+CREATE TABLE c(x REFERENCES p(b) ON DELETE CASCADE)  # upsert.sqltest
+CREATE TABLE p(id INTEGER PRIMARY KEY, a UNIQUE, b UNIQUE, n)  # upsert.sqltest
+INSERT INTO c VALUES(1),(2)  # upsert.sqltest
+INSERT INTO p VALUES(1,1,1,0),(2,2,2,0)  # upsert.sqltest
+INSERT OR REPLACE INTO p VALUES(6,7,2,5) ON CONFLICT(a) DO UPDATE SET n=n+100  # upsert.sqltest
+SELECT * FROM p ORDER BY id  # upsert.sqltest
+SELECT x FROM c  # upsert.sqltest
+CREATE TABLE u(id INTEGER PRIMARY KEY ON CONFLICT REPLACE, a UNIQUE ON CONFLICT IGNORE, b UNIQUE, n)  # upsert.sqltest
+INSERT INTO u VALUES(0,0,0,0)  # upsert.sqltest
+INSERT INTO u VALUES(0,0,4,0) ON CONFLICT(b) DO UPDATE SET n=n+1  # upsert.sqltest
+CREATE TABLE u(id INTEGER PRIMARY KEY ON CONFLICT REPLACE, a UNIQUE, b UNIQUE, n)  # upsert.sqltest
+CREATE TABLE c(x REFERENCES u(id) ON DELETE SET NULL)  # upsert.sqltest
+INSERT INTO c VALUES(1)  # upsert.sqltest
+INSERT INTO u VALUES(0,0,0,0),(1,1,1,1),(2,2,2,2)  # upsert.sqltest
+INSERT INTO u VALUES(1,2,3,0) ON CONFLICT(b) DO UPDATE SET n=n+1  # upsert.sqltest
+SELECT quote(x) FROM c  # upsert.sqltest
+CREATE TABLE t(id INTEGER PRIMARY KEY, v INTEGER)  # upsert.sqltest
+INSERT INTO t VALUES(7, 0)  # upsert.sqltest
+INSERT INTO t VALUES(7, 0) ON CONFLICT(id) DO UPDATE SET v = v + 1  # upsert.sqltest
+SELECT hex(substr(data, -6)) FROM sqlite_dbpage WHERE pgno = 2  # upsert.sqltest
+CREATE TABLE t(id INTEGER PRIMARY KEY, v INTEGER UNIQUE)  # upsert.sqltest
+INSERT INTO t VALUES(8, 0) ON CONFLICT(v) DO UPDATE SET v = v + 1  # upsert.sqltest
+CREATE TABLE c(x INTEGER REFERENCES t(id) ON UPDATE CASCADE)  # upsert.sqltest
+INSERT INTO c VALUES(7)  # upsert.sqltest
+INSERT INTO t VALUES(7, 0) ON CONFLICT(id) DO UPDATE SET id = 9  # upsert.sqltest
+CREATE INDEX t_v_id ON t(v, id)  # upsert.sqltest
+CREATE TABLE log(o, n, r, g)  # upsert.sqltest
+CREATE TABLE t(id INTEGER PRIMARY KEY, v INTEGER, g AS (id * 2))  # upsert.sqltest
+CREATE TRIGGER ta AFTER UPDATE ON t BEGIN INSERT INTO log VALUES(old.id, new.id, new.rowid, new.g)  # upsert.sqltest
+CREATE TRIGGER tb BEFORE UPDATE ON t BEGIN INSERT INTO log VALUES(old.id, new.id, new.rowid, new.g)  # upsert.sqltest
+INSERT INTO t(id, v) VALUES(7, 0)  # upsert.sqltest
+INSERT INTO t(id, v) VALUES(7, 0) ON CONFLICT(id) DO UPDATE SET id = 30 RETURNING id, rowid, g, v  # upsert.sqltest
+INSERT INTO t(id, v) VALUES(7, 0) ON CONFLICT(id) DO UPDATE SET v = v + 1 RETURNING id, rowid, g, v  # upsert.sqltest
+SELECT id, v FROM t INDEXED BY t_v_id WHERE v >= 0  # upsert.sqltest
+CREATE TABLE s(id INTEGER PRIMARY KEY, v INT UNIQUE, w TEXT) STRICT  # upsert.sqltest
+INSERT INTO s VALUES (1, 10, 'a'), (2, 20, 'b')  # upsert.sqltest
+INSERT INTO s VALUES (1, 11, 'c') ON CONFLICT(id) DO UPDATE SET w = excluded.w || excluded.v || excluded.id  # upsert.sqltest
+INSERT INTO s(v, w) VALUES (20, 'd') ON CONFLICT(v) DO UPDATE SET w = excluded.w || excluded.id || excluded.rowid  # upsert.sqltest
+SELECT * FROM s ORDER BY id  # upsert.sqltest
+CREATE TABLE s(id INTEGER PRIMARY KEY, v INT UNIQUE, w TEXT)  # upsert.sqltest
+INSERT INTO s VALUES (1, 10, 'a')  # upsert.sqltest
+INSERT INTO s(v, w) VALUES (10, 'b') ON CONFLICT(v) DO UPDATE SET w = excluded.w || excluded.id || excluded.rowid  # upsert.sqltest
+SELECT first_name, sum(age) OVER (PARTITION BY zipcode) FROM users u LIMIT 10  # window_default.sqltest
+SELECT first_name, sum(age) OVER (PARTITION BY zipcode, zipcode) FROM users u LIMIT 10  # window_default.sqltest
+SELECT first_name, max(age) OVER (PARTITION BY first_name, state), min(age) OVER (PARTITION BY first_name, state), last_name FROM users u LIMIT 10  # window_default.sqltest
+SELECT name, max(price) OVER (ORDER BY id) AS rolling_max FROM products ORDER BY rolling_max, name  # window_default.sqltest
+SELECT name, max(price) OVER (ORDER BY id, id) AS rolling_max FROM products ORDER BY rolling_max, name  # window_default.sqltest
+SELECT name, max(price) OVER (ORDER BY name, id) AS rolling_max FROM products ORDER BY rolling_max, name  # window_default.sqltest
+SELECT u.first_name, count(*) OVER (PARTITION BY u.city ORDER BY u.first_name) FROM users u LIMIT 10  # window_default.sqltest
+SELECT count() OVER () FROM products  # window_default.sqltest
+SELECT first_name, zmax FROM ( SELECT u.first_name, max(age) OVER (PARTITION BY zipcode) AS zmax FROM users u ) WHERE zmax > 20 ORDER BY zmax, first_name LIMIT 5  # window_default.sqltest
+SELECT first_name, (age + max(age) OVER (PARTITION BY zipcode)) FROM users ORDER BY zipcode, first_name LIMIT 5  # window_default.sqltest
+SELECT first_name, last_name, max(age) OVER (PARTITION BY zipcode), max(age) OVER (PARTITION BY city), min(age) OVER (PARTITION BY state, city ORDER BY last_name), count(*) OVER (PARTITION BY state, city ORDER BY last_name), sum(age) OVER (ORDER BY city), min(age) OVER (ORDER BY city), age FROM users ORDER BY first_name LIMIT 10  # window_default.sqltest
+SELECT max(age), count(*) OVER () FROM users  # window_default.sqltest
+SELECT first_name, max(age) OVER (PARTITION BY last_name) FROM users GROUP BY first_name ORDER BY zipcode LIMIT 10  # window_default.sqltest
+SELECT first_name, count(*), max(age) OVER (PARTITION BY first_name) FROM users GROUP BY first_name, age ORDER BY first_name LIMIT 10  # window_default.sqltest
+SELECT first_name, count(*), max(age) OVER (PARTITION BY first_name) FROM users GROUP BY first_name, age HAVING count(*) > 1 ORDER BY first_name LIMIT 10  # window_default.sqltest
+SELECT name, sum(price) OVER win1, max(price) OVER win1 FROM products WINDOW win1 AS (PARTITION BY id), win1 AS (PARTITION BY price) ORDER BY name  # window_default.sqltest
+SELECT name, sum(price) OVER "foo bar" FROM products WINDOW "foo bar" AS (PARTITION BY id) ORDER BY name  # window_default.sqltest
+SELECT sum(price) OVER nonexistent FROM products  # window_default.sqltest
+SELECT name FROM products GROUP BY name HAVING sum(price) OVER (PARTITION BY price) > 40  # window_default.sqltest
+SELECT name FROM products GROUP BY sum(price) OVER (PARTITION BY price)  # window_default.sqltest
+SELECT sum(sum(price) OVER (PARTITION BY name)) OVER (PARTITION BY price) FROM products  # window_default.sqltest
+SELECT lower(name) OVER (PARTITION BY price) FROM products  # window_default.sqltest
+SELECT non_existent_func(name) OVER (PARTITION BY price) FROM products  # window_default.sqltest
+SELECT row_number() FROM products  # window_default.sqltest
+SELECT row_number(*) FROM products  # window_default.sqltest
+SELECT lower(*) OVER (PARTITION BY price) FROM products  # window_default.sqltest
+SELECT non_existent_func(*) OVER (PARTITION BY price) FROM products  # window_default.sqltest
+SELECT max(price) OVER (PARTITION BY count(*)) FROM products  # window_default.sqltest
+SELECT max(price) OVER (ORDER BY count(*)) FROM products  # window_default.sqltest
+SELECT max(sum(price)) OVER (ORDER BY name) FROM products  # window_default.sqltest
+SELECT max(sum(price)) OVER (ORDER BY name) FROM products GROUP BY price  # window_default.sqltest
+SELECT sum(max(price) OVER (ORDER BY name)) FROM products GROUP BY price  # window_default.sqltest
+SELECT max(price) OVER (PARTITION BY count(*) OVER()) FROM products  # window_default.sqltest
+SELECT max(price) OVER (ORDER BY count(*) OVER()) FROM products  # window_default.sqltest
+SELECT rowid, max(price) OVER (PARTITION BY price) FROM products ORDER BY name  # window_default.sqltest
+SELECT name, max(price) OVER (PARTITION BY price) FROM products ORDER BY rowid  # window_default.sqltest
+SELECT name, max(rowid) OVER (PARTITION BY price) FROM products ORDER BY name  # window_default.sqltest
+SELECT distinct max(price) OVER (PARTITION BY price) FROM products  # window_default.sqltest
+SELECT first_name, sum(distinct age) OVER (PARTITION BY first_name) FROM users  # window_default.sqltest
+SELECT first_name, count(distinct) OVER (PARTITION BY first_name) FROM users  # window_default.sqltest
+SELECT first_name, age, max(age) OVER (PARTITION BY zipcode ORDER BY id) FROM users LIMIT 3 OFFSET 2  # window_default.sqltest
+SELECT first_name, age, max(age) OVER (PARTITION BY zipcode ORDER BY id) FROM users ORDER BY zipcode, id LIMIT 3 OFFSET 2  # window_default.sqltest
+WITH w AS ( SELECT u.*, max(age) OVER (PARTITION BY zipcode) AS zmax FROM users u ) SELECT first_name, last_name, zmax FROM w ORDER BY first_name, last_name LIMIT 5  # window_default.sqltest
+WITH w AS ( SELECT u.*, max(age) OVER win1 AS zmax FROM users u WINDOW win1 AS (PARTITION BY zipcode) ) SELECT first_name, last_name, zmax FROM w ORDER BY first_name, last_name LIMIT 5  # window_default.sqltest
+SELECT sum(age) OVER (PARTITION by zipcode) FROM users WHERE 0  # window_default.sqltest
+SELECT first_name, sum(age) OVER (PARTITION BY zipcode) FROM users WHERE zipcode = '00523'  # window_default.sqltest
+SELECT first_name, age, sum(age) OVER (PARTITION BY zipcode) AS total_age FROM users ORDER BY total_age DESC, first_name LIMIT 10  # window_default.sqltest
+SELECT first_name, age FROM users ORDER BY sum(age) OVER (PARTITION BY zipcode) DESC, first_name LIMIT 10  # window_default.sqltest
+SELECT sum(price between 1 and 50) OVER () FROM products  # window_default.sqltest
+WITH t(v) AS ( VALUES (3), (1), (2) ) SELECT v, row_number() OVER (ORDER BY v) FROM t ORDER BY v  # window_default.sqltest
+WITH t(v) AS ( VALUES (3), (1), (2) ) SELECT v, row_number() OVER () FROM t ORDER BY 2  # window_default.sqltest
+WITH t(p, o, val) AS ( VALUES ('x', 1, 'a'), ('x', 1, 'b'), ('x', 2, 'c'), ('y', 1, 'd'), ('y', 1, 'e') ) SELECT p, o, row_number(*) OVER (PARTITION BY p ORDER BY o), count(*) OVER (PARTITION BY p ORDER BY o) FROM t ORDER BY p, 3  # window_default.sqltest

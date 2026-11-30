@@ -6,13 +6,42 @@
 
 use dendro_parse::slt::{ast::*, parse};
 
+/// 标识符重建：空/非常规字符用双引号（SQLite 语法）；保持 AST 值不变。
+fn ident(name: &str, out: &mut String) {
+    let simple = !name.is_empty()
+        && name
+            .chars()
+            .next()
+            .map(|c| c.is_ascii_alphabetic() || c == '_')
+            .unwrap_or(false)
+        && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
+    if simple && !is_keyword(name) {
+        out.push_str(name);
+    } else {
+        out.push('"');
+        out.push_str(&name.replace('"', "\"\""));
+        out.push('"');
+    }
+}
+
+fn is_keyword(s: &str) -> bool {
+    matches!(
+        s.to_ascii_uppercase().as_str(),
+        "TRUE" | "FALSE" | "NULL" | "SELECT" | "FROM" | "WHERE" | "GROUP" | "ORDER" | "BY"
+            | "JOIN" | "ON" | "AS" | "IN" | "IS" | "NOT" | "AND" | "OR" | "CASE" | "WHEN"
+            | "THEN" | "ELSE" | "END" | "UNION" | "ALL" | "DISTINCT" | "LIMIT" | "OFFSET"
+    )
+}
+
 fn expr_to_sql(e: &Expr, out: &mut String) {
     match e.op {
         EOp::Id | EOp::Column => {
             if let (Some(t), Some(tbl)) = (&e.tok, &e.table) {
-                out.push_str(&format!("{}.{}", tbl.text, t.text));
+                ident(&tbl.text, out);
+                out.push('.');
+                ident(&t.text, out);
             } else if let Some(t) = &e.tok {
-                out.push_str(&t.text);
+                ident(&t.text, out);
             }
         }
         EOp::Integer | EOp::Float | EOp::QNumber => {
@@ -333,7 +362,7 @@ fn list_to_sql(l: &ExprList, out: &mut String) {
         expr_to_sql(&it.expr, out);
         if let Some(n) = &it.name {
             out.push_str(" AS ");
-            out.push_str(&n.text);
+            ident(&n.text, out);
         }
         if let Some(d) = it.sort_order {
             out.push_str(match d {
@@ -360,13 +389,17 @@ fn select_to_sql(s: &Select, out: &mut String) {
             if i > 0 {
                 out.push_str(", ");
             }
-            out.push_str(&c.name.text);
+            ident(&c.name.text, out);
             if let Some(cols) = &c.columns {
                 out.push('(');
                 out.push_str(&cols.items.iter().map(|x| x.text.clone()).collect::<Vec<_>>().join(", "));
                 out.push(')');
             }
-            out.push_str(" AS (");
+            match c.materialized {
+                Some(true) => out.push_str(" AS MATERIALIZED ("),
+                Some(false) => out.push_str(" AS NOT MATERIALIZED ("),
+                None => out.push_str(" AS ("),
+            }
             select_to_sql(&c.select, out);
             out.push(')');
         }
@@ -418,17 +451,18 @@ fn select_to_sql(s: &Select, out: &mut String) {
                 }
                 if let Some(t) = &it.table {
                     if let Some(d) = &it.db {
-                        out.push_str(&d.text);
+                        ident(&d.text, out);
                         out.push('.');
                     }
-                    out.push_str(&t.text);
+                    ident(&t.text, out);
                 } else if let Some(sub) = &it.select {
                     out.push('(');
                     select_to_sql(sub, out);
                     out.push(')');
                 }
                 if let Some(a) = &it.alias {
-                    out.push_str(&format!(" AS {}", a.text));
+                    out.push_str(" AS ");
+                    ident(&a.text, out);
                 }
                 if let Some(ib) = &it.indexed_by {
                     out.push_str(&format!(" INDEXED BY {}", ib.text));
@@ -492,17 +526,41 @@ fn batch_to_sql(b: &Batch) -> String {
         match s {
             SltCmd::Select(s) => select_to_sql(s, &mut out),
             SltCmd::Insert(i) => {
-                out.push_str("INSERT INTO ");
-                out.push_str(&i.table.text);
-                if let Some(c) = &i.columns {
-                    out.push_str(&format!(
-                        " ({})",
-                        c.items.iter().map(|x| x.text.clone()).collect::<Vec<_>>().join(", ")
-                    ));
+                out.push_str("INSERT");
+                if let Some(or) = &i.replace_or {
+                    out.push_str(match or {
+                        OnConflictAction::Rollback => " OR ROLLBACK",
+                        OnConflictAction::Abort => " OR ABORT",
+                        OnConflictAction::Fail => " OR FAIL",
+                        OnConflictAction::Ignore => " OR IGNORE",
+                        OnConflictAction::Replace => " OR REPLACE",
+                    });
                 }
-                if let Some(src) = &i.source {
+                out.push_str(" INTO ");
+                if let Some(d) = &i.db {
+                    ident(&d.text, &mut out);
+                    out.push('.');
+                }
+                ident(&i.table.text, &mut out);
+                if let Some(c) = &i.columns {
+                    out.push_str(" (");
+                    for (k, x) in c.items.iter().enumerate() {
+                        if k > 0 {
+                            out.push_str(", ");
+                        }
+                        ident(&x.text, &mut out);
+                    }
+                    out.push(')');
+                }
+                if i.default_values {
+                    out.push_str(" DEFAULT VALUES");
+                } else if let Some(src) = &i.source {
                     out.push(' ');
                     select_to_sql(src, &mut out);
+                }
+                if let Some(r) = &i.returning {
+                    out.push_str(" RETURNING ");
+                    list_to_sql(r, &mut out);
                 }
                 if let Some(u) = &i.upsert {
                     out.push_str(" ON CONFLICT");
@@ -530,7 +588,7 @@ fn batch_to_sql(b: &Batch) -> String {
             }
             SltCmd::Update(u) => {
                 out.push_str("UPDATE ");
-                out.push_str(&u.table.text);
+                ident(&u.table.text, &mut out);
                 out.push_str(" SET ");
                 setlist_to_sql(&u.sets, &mut out);
                 if let Some(w) = &u.where_ {
@@ -540,7 +598,7 @@ fn batch_to_sql(b: &Batch) -> String {
             }
             SltCmd::Delete(d) => {
                 out.push_str("DELETE FROM ");
-                out.push_str(&d.table.text);
+                ident(&d.table.text, &mut out);
                 if let Some(w) = &d.where_ {
                     out.push_str(" WHERE ");
                     expr_to_sql(w, &mut out);
@@ -597,5 +655,90 @@ fn roundtrip_fixed_point() {
         let r1 = b1.render_compact();
         let r2 = b2.render_compact();
         assert_eq!(r1, r2, "round-trip 不同构\n原始: {sql}\n重建: {sql2}\n  a: {r1}\n  b: {r2}");
+    }
+}
+
+/// SQLite 兼容语料 e2e（turso）：SQL → sltAST → SQL rebuild → 再解析。
+///
+/// 判定：
+/// - 可解析且 rebuild 不含占位符 → 要求 AST 紧凑渲染同构 + rebuild 文本不动点；
+/// - 解析/重建不支持的形状进入 **gap 快照**（`corpus/sqlite_compat.gaps`），
+///   必须与快照**完全一致**（新漂移=测试失败；修复后需 `UPDATE_GAPS=1` 重生成）。
+///
+/// 说明：这是**语义/结构级**原样还原（AST 紧凑渲染 + 不动点）；规范渲染器不承诺
+/// 文本逐字节等于输入（空白/引号风格归一化）。
+#[test]
+fn sqlite_compat_corpus_rebuilds() {
+    let corpus = include_str!("corpus/sqlite_compat.txt");
+    let mut checked = 0usize;
+    let mut gaps: Vec<String> = Vec::new();
+    for line in corpus.lines() {
+        let line = line.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let sql = line.split("  # ").next().unwrap_or(line).trim();
+        let parsed = std::panic::catch_unwind(|| parse(sql));
+        let b1 = match parsed {
+            Ok(Ok(b)) => b,
+            Ok(Err(e)) => {
+                gaps.push(format!("parse\t{sql}\t{e}"));
+                continue;
+            }
+            Err(_) => {
+                gaps.push(format!("panic\t{sql}"));
+                continue;
+            }
+        };
+        let sql2 = batch_to_sql(&b1);
+        if sql2.contains("/*unparsed*/") || sql2.contains("/*?*/") {
+            gaps.push(format!("rebuild-unsupported\t{sql}"));
+            continue;
+        }
+        let re = std::panic::catch_unwind(|| parse(&sql2));
+        let b2 = match re {
+            Ok(Ok(b)) => b,
+            Ok(Err(e)) => {
+                gaps.push(format!("reparse\t{sql}\t{e}"));
+                continue;
+            }
+            Err(_) => {
+                gaps.push(format!("reparse-panic\t{sql}"));
+                continue;
+            }
+        };
+        if b1.render_compact() != b2.render_compact() {
+            gaps.push(format!("ast-drift\t{sql}"));
+            continue;
+        }
+        if batch_to_sql(&b2) != sql2 {
+            gaps.push(format!("not-idempotent\t{sql}"));
+            continue;
+        }
+        checked += 1;
+    }
+    gaps.sort();
+    gaps.dedup();
+    if std::env::var_os("UPDATE_GAPS").is_some() {
+        std::fs::write("tests/corpus/sqlite_compat.gaps", gaps.join("\n") + "\n").unwrap();
+    }
+    let snapshot: Vec<String> = include_str!("corpus/sqlite_compat.gaps")
+        .lines()
+        .filter(|l| !l.trim().is_empty())
+        .map(|l| l.to_string())
+        .collect();
+    eprintln!(
+        "sqlite compat: checked={checked} gaps={} (snapshot={})",
+        gaps.len(),
+        snapshot.len()
+    );
+    assert!(checked >= 1300, "supported corpus regressed: checked={checked}");
+    assert_eq!(
+        gaps.len(),
+        snapshot.len(),
+        "gap set changed; review and UPDATE_GAPS=1 if intentional"
+    );
+    for (g, s) in gaps.iter().zip(snapshot.iter()) {
+        assert_eq!(g, s, "gap drift (review UPDATE_GAPS=1)");
     }
 }
