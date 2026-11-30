@@ -1,0 +1,23 @@
+//! 元数据供给实体（C4）：schema 来自 DB 元数据表（introspect），
+//! 实体扩展来自 YAML / TOML 文件；二者经 `CompositeCatalog` 合并。
+//!
+//! 纯契约在 `dendro-ir::meta`；本模块提供**可复用 provider 实体**，
+//! 供 SQLite 嵌入式（`dendro-parse` 直接使用）与 SQL 网关（`dendro-sql` 复用）
+//! 共享，避免两处实现漂移。
+//!
+//! - [`file`]：YAML/TOML → `InMemoryCatalog`（`FileDoc` 为稳定配置格式）。
+//! - [`composite`]：introspect 事实（base）+ 文件扩展（overlay）合并。
+//! - [`introspect`]：**无 IO** 的查询构造 + 行解码 → `TableDef`（连接由调用方执行）。
+
+pub mod composite;
+#[cfg(feature = "meta-file")]
+pub mod file;
+pub mod introspect;
+
+pub use composite::CompositeCatalog;
+#[cfg(feature = "meta-file")]
+pub use file::{load_path, load_str, FileFormat};
+pub use introspect::{
+    sqlite_index_info_sql, sqlite_index_list_sql, sqlite_table_info_sql, table_from_introspection,
+    IntrospectColumn, IntrospectDialect, IntrospectIndex,
+};

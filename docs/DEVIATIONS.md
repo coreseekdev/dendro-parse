@@ -96,3 +96,18 @@
 - **`tests/pg_token_diff.rs` 在本环境 SIGKILL（signal 9）**：PG P1 token 差分 harness
   资源占用大（既有 `wip 未审计`），非本次改动引入；本环境 8G 内存下被 OOM kill。
   其余测试均绿。需在更宽资源/CI 下跑，或给 harness 加内存上界。
+
+## D-13 C4：元数据 provider 落在 `dendro-parse::meta`（非 dendro-sql）
+
+- 归属修正：SQLite 嵌入式走 `dendro-parse`（无 wire），若 provider 只在 `dendro-sql`
+  则 SQLite 拿不到 schema/扩展。故 File/Composite/introspect 实体放 `dendro-parse`，
+  `dendro-sql` 复用，避免两份实现漂移。
+- 纯契约仍在 `dendro-ir::meta`；parse 侧：
+  - `meta::file`：YAML/TOML → `InMemoryCatalog`（`FileDoc`；provenance `file:<label>`）。
+    `load_path` 受 feature `meta-file`（默认开）控制；`load_str` 纯字符串解析。
+  - `meta::composite`：introspect 事实为 base，文件只追加 ext/value_types/checks，
+    结构列/索引不被文件覆盖。
+  - `meta::introspect`：**无 IO** 的查询构造 + 行解码（SQLite PRAGMA / PG
+    information_schema+pg_indexes / MySQL information_schema），连接由调用方执行。
+- 方言类型解析：SQLite INTEGER→Int64 亲和；MySQL `unsigned` 剥后缀；未知类型进
+  `SqlType::Other`（不猜）。

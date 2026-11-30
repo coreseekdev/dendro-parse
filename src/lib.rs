@@ -38,6 +38,7 @@ pub mod span;
 
 pub mod dialect;
 pub mod lowering;
+pub mod meta;
 
 pub use dialect::pg;
 pub use dialect::slt;
