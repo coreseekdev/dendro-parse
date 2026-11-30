@@ -165,3 +165,11 @@
   rebuild 渲染补齐 `INSERT OR …`、`DEFAULT VALUES`、`RETURNING`、CTE
   `MATERIALIZED/NOT MATERIALIZED`、标识符引用/关键字引号。
 - PG/MySQL 语料待各自 lowering/parser 就绪后接入（turso `postgres/conformance/pg-sqltests`）。
+
+## D-24 SQLite lowering 扩展：CAST（上一条 D-22 的后续补齐）
+
+- `EOp::Cast` → `std.cast`（`kind="cast"`、`data_type` 统一大写）；参数化类型
+  `VARCHAR(10)`/`NUMERIC(12,2)` 保留 `(n[,m])`。
+- 修 `typetoken` action：`signed` 结果可能是 Tok/Int（非 Expr）导致 `take_expr` panic；
+  `CAST` 读取类型时不经 `take_type_name`（它会清空 n/m）。
+- 测试：`cast_expr` 2 条（含上一条 panic 回归验证），管道 `cast_expression_is_emitted`。

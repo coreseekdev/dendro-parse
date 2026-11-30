@@ -1293,11 +1293,42 @@ fn lower_expr(
         EOp::LikeKw => lower_like(module, block, expr, false),
         EOp::Function => lower_function(module, block, expr, predicate),
         EOp::Case => lower_case(module, block, expr, predicate),
+        EOp::Cast => lower_cast(module, block, expr, predicate),
         other => Err(unsupported(
             expr.span,
             format!("expression operator {} in P3a", other.name()),
         )),
     }
+}
+
+/// `CAST(expr AS type)` → `std.cast`（attrs `kind`/`data_type`；与 ssa_bridge 对齐）。
+/// 类型名统一大写（sqlparser DataType 对常见拼写可原样回写；不可回写时发射端显式报错）。
+fn lower_cast(
+    module: &mut Module,
+    block: BlockId,
+    expr: &Expr,
+    predicate: bool,
+) -> Result<ValueId, String> {
+    let inner = expr
+        .left
+        .as_deref()
+        .ok_or_else(|| malformed(expr, "CAST without an operand"))?;
+    let ty = expr
+        .tok
+        .as_ref()
+        .ok_or_else(|| malformed(expr, "CAST without a target type"))?;
+    let inner = lower_expr(module, block, inner, false)?;
+    let mut attrs = Attrs::new();
+    put_str(&mut attrs, "kind", "cast");
+    put_str(&mut attrs, "data_type", ty.text.trim().to_ascii_uppercase());
+    Ok(add_expr_op(
+        module,
+        block,
+        "std.cast",
+        vec![inner],
+        attrs,
+        expr_type(predicate),
+    ))
 }
 
 /// `CASE [operand] WHEN c THEN r … [ELSE e] END`

@@ -432,3 +432,23 @@ mod case_expr {
         assert_eq!(op.attrs.get("has_else"), Some(&Attr::Bool(false)));
     }
 }
+
+mod cast_expr {
+    use dendro_ir::{Attr, Module};
+    use dendro_parse::lowering::sqlite::parse_sqlite_to_ssa;
+
+    #[test]
+    fn cast_lowers_with_canonical_type_text() {
+        let (m, _) = parse_sqlite_to_ssa("SELECT CAST(x AS varchar(10)) FROM t").unwrap();
+        let op = m
+            .ops
+            .iter()
+            .find(|o| o.name == "std.cast")
+            .expect("std.cast");
+        assert_eq!(op.attrs.get("kind"), Some(&Attr::Str("cast".into())));
+        assert_eq!(
+            op.attrs.get("data_type"),
+            Some(&Attr::Str("VARCHAR(10)".into()))
+        );
+    }
+}
