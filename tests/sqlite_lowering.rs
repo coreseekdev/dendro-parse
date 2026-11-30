@@ -120,3 +120,116 @@ fn window_shapes_do_not_panic() {
     // 命名窗口子句不被 P3a 支持：必须响亮失败（非 panic）。
     assert!(parse_sqlite_to_ssa("SELECT * FROM t WINDOW w AS ()").is_err());
 }
+
+// ---------------------------------------------------------------------------
+// C2=B / C4：元数据驱动改写（唯一键覆盖 → DISTINCT 消除），保守边界
+// ---------------------------------------------------------------------------
+
+mod meta_rewrite {
+    use dendro_ir::meta::{
+        ColumnDef, InMemoryCatalog, IndexDef, IndexMethod, MetaProvider, Nullable, Scope, SqlType,
+        TableDef, TableName,
+    };
+    use dendro_ir::Module;
+    use dendro_parse::lowering::sqlite::parse_sqlite_to_ssa_with_meta;
+
+    fn col(name: &str, ty: SqlType, nullable: bool) -> ColumnDef {
+        ColumnDef {
+            name: name.into(),
+            ty,
+            raw: None,
+            nullable: if nullable { Nullable::Yes } else { Nullable::No },
+            default: None,
+            generated: false,
+            collation: None,
+        }
+    }
+
+    fn catalog() -> InMemoryCatalog {
+        let mut cat = InMemoryCatalog::new(true);
+        cat.put_table(TableDef {
+            name: TableName::simple("users"),
+            scope: Scope::Shared,
+            columns: vec![
+                col("id", SqlType::Int { bits: 64, signed: true }, false),
+                col("name", SqlType::Text { max: None, padded: false }, true),
+                col("a", SqlType::Int { bits: 64, signed: true }, true),
+                col("b", SqlType::Int { bits: 64, signed: true }, true),
+            ],
+            primary_key: vec!["id".into()],
+            indexes: vec![
+                IndexDef {
+                    name: "users_ab".into(),
+                    columns: vec!["a".into(), "b".into()],
+                    unique: true,
+                    method: IndexMethod::BTree,
+                },
+                IndexDef {
+                    name: "users_name".into(),
+                    columns: vec!["name".into()],
+                    unique: false,
+                    method: IndexMethod::BTree,
+                },
+            ],
+            value_types: vec![],
+            ext_fields: vec![],
+            checks: vec![],
+            sources: vec!["introspect:sqlite".into()],
+        });
+        cat
+    }
+
+    fn has_distinct(module: &Module) -> bool {
+        module.ops.iter().any(|op| op.name == "std.distinct")
+    }
+
+    fn lower(sql: &str, meta: &dyn MetaProvider) -> Module {
+        parse_sqlite_to_ssa_with_meta(sql, meta)
+            .unwrap_or_else(|e| panic!("lower failed for `{sql}`: {e}"))
+            .0
+    }
+
+    #[test]
+    fn pk_covered_distinct_is_eliminated() {
+        let cat = catalog();
+        assert!(!has_distinct(&lower("SELECT DISTINCT id FROM users", &cat)));
+        assert!(!has_distinct(&lower("SELECT DISTINCT * FROM users", &cat)));
+        assert!(!has_distinct(&lower(
+            "SELECT DISTINCT id, name FROM users",
+            &cat
+        )));
+    }
+
+    #[test]
+    fn unique_index_covered_distinct_is_eliminated() {
+        let cat = catalog();
+        assert!(!has_distinct(&lower("SELECT DISTINCT a, b FROM users", &cat)));
+    }
+
+    #[test]
+    fn non_covered_or_unknown_keeps_distinct() {
+        let cat = catalog();
+        assert!(has_distinct(&lower("SELECT DISTINCT name FROM users", &cat)));
+        assert!(has_distinct(&lower("SELECT DISTINCT a FROM users", &cat)));
+        // 表达式投影不贡献“纯列”，保守保留
+        assert!(has_distinct(&lower("SELECT DISTINCT a + b FROM users", &cat)));
+        // 未知表 fail-safe
+        assert!(has_distinct(&lower("SELECT DISTINCT id FROM nope", &cat)));
+    }
+
+    #[test]
+    fn joins_and_nometa_keep_distinct() {
+        let cat = catalog();
+        assert!(has_distinct(&lower(
+            "SELECT DISTINCT users.id FROM users JOIN t ON users.id = t.id",
+            &cat
+        )));
+        // 无 meta 路径行为不变（R6）
+        let m = dendro_parse::lowering::sqlite::parse_sqlite_to_ssa(
+            "SELECT DISTINCT id FROM users",
+        )
+        .unwrap()
+        .0;
+        assert!(has_distinct(&m));
+    }
+}

@@ -111,3 +111,13 @@
     information_schema+pg_indexes / MySQL information_schema），连接由调用方执行。
 - 方言类型解析：SQLite INTEGER→Int64 亲和；MySQL `unsigned` 剥后缀；未知类型进
   `SqlType::Other`（不猜）。
+
+## D-14 元数据驱动改写（第一规则：唯一键覆盖 → DISTINCT 消除）
+
+- `lowering::sqlite::parse_sqlite_to_ssa_with_meta(sql, &dyn MetaProvider)`：
+  **单表**来源且投影（纯列）覆盖**主键或某唯一索引**全部列时，删除 `std.distinct`。
+- 保守边界（不消除）：多表/join、子查询/表值函数、表达式投影、未知表、
+  仅非唯一索引覆盖。**无 meta 的 `parse_sqlite_to_ssa` 行为不变（R6）**。
+- 仅用 `sources` 中含 `introspect:*` 的事实？——当前实现不额外过滤：provider 由调用方
+  组合（`CompositeCatalog` 保证结构事实来自 introspect）；文件-only 表的唯一键声明
+  也可用于消除（文件声明即事实）。若需更严可在 `distinct_redundant` 加 provenance 门。

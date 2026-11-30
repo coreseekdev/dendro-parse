@@ -47,8 +47,9 @@
 //! `"name"` and `name` lower identically; an unqualified `TRUE`/`FALSE`
 //! identifier is treated as the SQLite boolean literal.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 
+use dendro_ir::meta::{MetaProvider, TableName};
 use dendro_ir::{Attr, BlockId, Module, Type, ValueId};
 use crate::dialect::slt;
 use crate::dialect::slt::ast::{
@@ -86,6 +87,23 @@ fn malformed(expr: &Expr, what: &str) -> String {
 /// module.  Any unsupported construct returns `Err` with the reason and the
 /// source span.
 pub fn parse_sqlite_to_ssa(sql: &str) -> Result<(Module, ValueId), String> {
+    lower_sqlite(sql, None)
+}
+
+/// 元数据驱动版本（C2=B / C4）：在 lowering 阶段据 `MetaProvider` 的
+/// **物理表结构 + 唯一索引** 做保守改写（当前：唯一键被投影覆盖时消除 `DISTINCT`）。
+/// 未知/join/表达式一律不消除（绝不改变语义）。
+pub fn parse_sqlite_to_ssa_with_meta(
+    sql: &str,
+    meta: &dyn MetaProvider,
+) -> Result<(Module, ValueId), String> {
+    lower_sqlite(sql, Some(meta))
+}
+
+fn lower_sqlite(
+    sql: &str,
+    meta: Option<&dyn MetaProvider>,
+) -> Result<(Module, ValueId), String> {
     let batch = slt::parse(sql).map_err(|err| {
         // sltAST has no `GROUP BY ALL` node: the grammar rejects it before
         // lowering.  Surface the intended construct (with the parse span)
@@ -120,7 +138,7 @@ pub fn parse_sqlite_to_ssa(sql: &str) -> Result<(Module, ValueId), String> {
 
     let mut module = Module::new();
     let (_func, block) = module.add_function("query", Vec::new(), plan_type());
-    let root = lower_select(&mut module, block, select)?;
+    let root = lower_select(&mut module, block, select, meta)?;
     module.add_op(
         block,
         "std.return",
@@ -187,7 +205,12 @@ fn command_kind(cmd: &SltCmd) -> &'static str {
 // SELECT lowering
 // ---------------------------------------------------------------------------
 
-fn lower_select(module: &mut Module, block: BlockId, select: &Select) -> Result<ValueId, String> {
+fn lower_select(
+    module: &mut Module,
+    block: BlockId,
+    select: &Select,
+    meta: Option<&dyn MetaProvider>,
+) -> Result<ValueId, String> {
     reject_unsupported_clauses(select)?;
 
     let mut input = match &select.from {
@@ -254,8 +277,16 @@ fn lower_select(module: &mut Module, block: BlockId, select: &Select) -> Result<
 
     // SELECT DISTINCT sits above the projection in the v1 plan
     // (`build_plan`); `ALL` carries no quantifier in the plan.
+    // 元数据驱动：若单表来源且某唯一键/PK 已被投影覆盖，则行本就唯一，
+    // DISTINCT 可安全消除（未知/连接/表达式形态一律保留）。
     if select.distinct == Some(true) {
-        input = add_plan_op(module, block, "std.distinct", vec![input], Attrs::new());
+        let redundant = match meta {
+            Some(meta) => distinct_redundant(select, wildcard, meta),
+            None => false,
+        };
+        if !redundant {
+            input = add_plan_op(module, block, "std.distinct", vec![input], Attrs::new());
+        }
     }
 
     // ORDER BY.  `NULLS FIRST/LAST` is rejected instead of silently dropped
@@ -797,6 +828,66 @@ fn non_negative_constant(expr: &Expr, what: &str) -> Result<usize, String> {
             ),
         )
     })
+}
+
+// ---------------------------------------------------------------------------
+// 元数据驱动改写：唯一键覆盖 → DISTINCT 消除
+// ---------------------------------------------------------------------------
+
+/// 单表来源、且投影包含某唯一键（主键或唯一索引）全部列 → 行已唯一。
+fn distinct_redundant(select: &Select, wildcard: bool, meta: &dyn MetaProvider) -> bool {
+    let Some(from) = &select.from else {
+        return false;
+    };
+    if from.items.len() != 1 {
+        return false;
+    }
+    let item = &from.items[0];
+    if item.select.is_some() || item.func_args.is_some() || item.db.is_some() {
+        return false;
+    }
+    let Some(table) = &item.table else {
+        return false;
+    };
+    let def = match meta.table(&TableName::simple(table.text.clone())) {
+        Ok(Some(def)) => def,
+        _ => return false, // 未知/不可用 → 保守保留 DISTINCT
+    };
+    if wildcard {
+        return true; // SELECT DISTINCT * 覆盖全部列（含唯一键）
+    }
+    let projected = projection_columns(select);
+    let covered = |cols: &[String]| {
+        !cols.is_empty()
+            && cols
+                .iter()
+                .all(|c| projected.contains(&c.to_ascii_lowercase()))
+    };
+    if covered(&def.primary_key) {
+        return true;
+    }
+    def.indexes
+        .iter()
+        .any(|idx| idx.unique && covered(&idx.columns))
+}
+
+/// 投影中**纯列引用**的列名（小写）。表达式/别名不贡献（保守）。
+fn projection_columns(select: &Select) -> HashSet<String> {
+    let mut out = HashSet::new();
+    for elem in &select.cols.items {
+        if let Some(name) = plain_column(&elem.expr) {
+            out.insert(name.to_ascii_lowercase());
+        }
+    }
+    out
+}
+
+fn plain_column(e: &Expr) -> Option<String> {
+    match e.op {
+        EOp::Id | EOp::Column => e.tok.as_ref().map(|t| t.text.clone()),
+        EOp::Dot => column_parts(e).ok().and_then(|p| p.last().cloned()),
+        _ => None,
+    }
 }
 
 // ---------------------------------------------------------------------------
