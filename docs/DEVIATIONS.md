@@ -131,3 +131,10 @@
   删除该 LEFT JOIN（`lower_scan` 左表）。
 - INNER/RIGHT/NATURAL/CROSS 不消除（inner 还会过滤左侧，缺 FK 保证不成立）。
 - 测试 `join_elim` 5 条（消除 / 用列 / 非唯一 / inner+wildcard / 歧义）。
+
+## D-21 谓词化简：恒真合取去除（1=1 / TRUE）
+
+- SQLite lowering 在 WHERE 处安全化简：`TRUE`（含 sltAST 归一为 ID 的 true）、
+  整数字面量自等（`1=1`）、以及 AND 中的恒真项；全恒真则**不生成 `std.filter`**。
+- 假常量（`1=2`）保留；表达式投影等不触碰。测试 `predicate_simplify` 2 条。
+- 注意：这是 lowering 形态变化（生成式 SQL 常见），G0 语料无此类样本，故无 golden 漂移。

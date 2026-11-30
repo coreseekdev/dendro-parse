@@ -367,3 +367,33 @@ mod join_elim {
         )));
     }
 }
+
+mod predicate_simplify {
+    use dendro_ir::Module;
+    use dendro_parse::lowering::sqlite::parse_sqlite_to_ssa;
+
+    fn lower(sql: &str) -> Module {
+        parse_sqlite_to_ssa(sql)
+            .unwrap_or_else(|e| panic!("lower failed for `{sql}`: {e}"))
+            .0
+    }
+
+    fn has_filter(m: &Module) -> bool {
+        m.ops.iter().any(|o| o.name == "std.filter")
+    }
+
+    #[test]
+    fn trivially_true_filters_are_dropped() {
+        assert!(!has_filter(&lower("SELECT * FROM t WHERE 1=1")));
+        assert!(!has_filter(&lower("SELECT * FROM t WHERE TRUE")));
+        assert!(!has_filter(&lower("SELECT * FROM t WHERE 1=1 AND TRUE")));
+    }
+
+    #[test]
+    fn mixed_conjuncts_are_kept_after_simplification() {
+        let m = lower("SELECT * FROM t WHERE 1=1 AND x = 2");
+        assert!(has_filter(&m));
+        // 假常量必须保留（不改变语义）
+        assert!(has_filter(&lower("SELECT * FROM t WHERE 1=2")));
+    }
+}

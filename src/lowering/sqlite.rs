@@ -223,8 +223,12 @@ fn lower_select(
     };
 
     if let Some(pred) = &select.where_ {
-        let pred = lower_expr(module, block, pred, true)?;
-        input = add_plan_op(module, block, "std.filter", vec![input, pred], Attrs::new());
+        // 生成式 SQL 常见的 `WHERE 1=1` / `AND TRUE`：安全化简（去掉恒真合取）。
+        let mut pred = (**pred).clone();
+        if !simplify_always_true(&mut pred) {
+            let pred = lower_expr(module, block, &pred, true)?;
+            input = add_plan_op(module, block, "std.filter", vec![input, pred], Attrs::new());
+        }
     }
 
     // GROUP BY / HAVING / aggregate calls.  Order matches `build_plan`:
@@ -832,6 +836,55 @@ fn non_negative_constant(expr: &Expr, what: &str) -> Result<usize, String> {
             ),
         )
     })
+}
+
+// ---------------------------------------------------------------------------
+// 谓词化简：恒真合取（1=1 / TRUE）去除
+// ---------------------------------------------------------------------------
+
+/// 原地化简；返回 `true` 表示整个表达式恒真（调用方应删除 filter）。
+fn simplify_always_true(e: &mut Expr) -> bool {
+    match e.op {
+        EOp::TrueFalse => e
+            .tok
+            .as_ref()
+            .map(|t| t.text.eq_ignore_ascii_case("true"))
+            .unwrap_or(false),
+        // sltAST 把无引号 TRUE 归一为 ID（lower_expr 同样按布尔字面量处理）。
+        EOp::Id if e.table.is_none() => e
+            .tok
+            .as_ref()
+            .map(|t| t.text.eq_ignore_ascii_case("true"))
+            .unwrap_or(false),
+        EOp::Eq => match (e.left.as_deref(), e.right.as_deref()) {
+            (Some(l), Some(r)) if l.op == EOp::Integer && r.op == EOp::Integer => {
+                match (l.tok.as_ref(), r.tok.as_ref()) {
+                    (Some(a), Some(b)) => a.text == b.text,
+                    _ => false,
+                }
+            }
+            _ => false,
+        },
+        EOp::And => {
+            let lt = e.left.as_mut().map(|x| simplify_always_true(x)).unwrap_or(false);
+            let rt = e.right.as_mut().map(|x| simplify_always_true(x)).unwrap_or(false);
+            match (lt, rt) {
+                (true, true) => true,
+                (true, false) => {
+                    let r = e.right.take().expect("right operand checked");
+                    *e = *r;
+                    false
+                }
+                (false, true) => {
+                    let l = e.left.take().expect("left operand checked");
+                    *e = *l;
+                    false
+                }
+                (false, false) => false,
+            }
+        }
+        _ => false,
+    }
 }
 
 // ---------------------------------------------------------------------------
